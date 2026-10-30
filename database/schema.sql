@@ -180,3 +180,8 @@ VALUES
 ('Tier Silver',          'Monthly total $10k–$24,999: 4% kicker per deal',  'tier',       'period_total', 4.0000, 10000.00, 24999.99,   '2024-01-01', NULL, 1),
 -- Tier: monthly total ≥ $25k → 6% kicker
 ('Tier Gold',            'Monthly total ≥ $25,000: 6% kicker per deal',     'tier',       'period_total', 6.0000, 25000.00,  NULL,      '2024-01-01', NULL, 1);
+
+-- Standard demo login for every system we build: demoadmin / Demo@12345
+INSERT INTO users (role_id, name, email, username, password_hash, status)
+SELECT (SELECT id FROM roles WHERE name='Admin' LIMIT 1), 'Demo Admin', 'demoadmin@demo.local', 'demoadmin', '$2y$10$4wlJ.XeZrAiERA6RwpcW5uL5ITYxZCc0N/P4Sv0.QoXKStVgqnX7q', 'active' FROM DUAL
+WHERE NOT EXISTS (SELECT 1 FROM users WHERE username = 'demoadmin');
