@@ -159,7 +159,7 @@ if (ctx2) {
       responsive: true,
       plugins: { legend: { display: false } },
       scales: {
-        y: { ticks: { callback: v => "$" + v.toLocaleString() } },
+        y: { ticks: { callback: v => "RM " + v.toLocaleString() } },
         x: { grid: { display: false } }
       }
     }

@@ -100,17 +100,17 @@
           <tr>
             <td><span class="badge bg-info text-dark">flat</span></td>
             <td>Pays a fixed dollar amount when the deal value falls within the min–max threshold.</td>
-            <td>Deal ≥ $1,000 → earn $50 flat</td>
+            <td>Deal ≥ RM 1,000 → earn RM 50 flat</td>
           </tr>
           <tr>
             <td><span class="badge bg-primary">percentage</span></td>
             <td>Pays a percentage of the deal value when the deal value falls within the min–max threshold.</td>
-            <td>Deal ≥ $0 → earn 5% of deal value</td>
+            <td>Deal ≥ RM 0 → earn 5% of deal value</td>
           </tr>
           <tr>
             <td><span class="badge bg-warning text-dark">tier</span></td>
             <td>Pays a percentage of the deal value when the agent's <em>total approved sales for the month</em> falls within the min–max threshold.</td>
-            <td>Monthly total $10k–$25k → earn 4% kicker on each deal</td>
+            <td>Monthly total RM 10k–RM 25k → earn 4% kicker on each deal</td>
           </tr>
         </tbody>
       </table>

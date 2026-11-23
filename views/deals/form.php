@@ -67,9 +67,9 @@
 
       <div class="row g-3 mb-3">
         <div class="col-sm-6">
-          <label class="form-label fw-medium">Deal Value ($) <span class="text-danger">*</span></label>
+          <label class="form-label fw-medium">Deal Value (RM) <span class="text-danger">*</span></label>
           <div class="input-group">
-            <span class="input-group-text">$</span>
+            <span class="input-group-text">RM</span>
             <input type="number" step="0.01" min="0" name="deal_value" class="form-control"
                    value="<?= e($deal['deal_value'] ?? '') ?>" required placeholder="0.00">
           </div>

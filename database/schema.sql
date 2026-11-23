@@ -166,20 +166,20 @@ INSERT INTO `roles` (`id`, `name`, `permissions`) VALUES
 INSERT INTO `incentive_rules`
     (`name`, `description`, `rule_type`, `target_metric`, `rate_value`, `min_threshold`, `max_threshold`, `start_date`, `end_date`, `is_active`)
 VALUES
--- Flat bonus: close any deal ≥ $1,000 → earn $50 flat
-('Starter Bonus',        'Flat $50 bonus for every deal ≥ $1,000',          'flat',       'deal_value',   50.0000,  1000.00,  NULL,      '2024-01-01', NULL, 1),
--- Flat bonus: close any deal ≥ $10,000 → earn $250 flat
-('High-Value Bonus',     'Flat $250 bonus for deals ≥ $10,000',              'flat',       'deal_value', 250.0000, 10000.00,  NULL,      '2024-01-01', NULL, 1),
+-- Flat bonus: close any deal ≥ RM 1,000 → earn RM 50 flat
+('Starter Bonus',        'Flat RM 50 bonus for every deal ≥ RM 1,000',          'flat',       'deal_value',   50.0000,  1000.00,  NULL,      '2024-01-01', NULL, 1),
+-- Flat bonus: close any deal ≥ RM 10,000 → earn RM 250 flat
+('High-Value Bonus',     'Flat RM 250 bonus for deals ≥ RM 10,000',              'flat',       'deal_value', 250.0000, 10000.00,  NULL,      '2024-01-01', NULL, 1),
 -- Percentage: 5% on all approved deals
 ('Standard Commission',  'Base 5% commission on every approved deal',        'percentage', 'deal_value',   5.0000,      0.00,  NULL,      '2024-01-01', NULL, 1),
--- Percentage: extra 3% on deals ≥ $5,000
-('Premium Commission',   'Extra 3% commission on deals ≥ $5,000',           'percentage', 'deal_value',   3.0000,  5000.00,  NULL,      '2024-01-01', NULL, 1),
--- Tier: if monthly total sales $0–$9,999 → 2% kicker
-('Tier Bronze',          'Monthly total $0–$9,999: 2% kicker on each deal', 'tier',       'period_total', 2.0000,      0.00,  9999.99,   '2024-01-01', NULL, 1),
--- Tier: monthly total $10k–$24,999 → 4% kicker
-('Tier Silver',          'Monthly total $10k–$24,999: 4% kicker per deal',  'tier',       'period_total', 4.0000, 10000.00, 24999.99,   '2024-01-01', NULL, 1),
--- Tier: monthly total ≥ $25k → 6% kicker
-('Tier Gold',            'Monthly total ≥ $25,000: 6% kicker per deal',     'tier',       'period_total', 6.0000, 25000.00,  NULL,      '2024-01-01', NULL, 1);
+-- Percentage: extra 3% on deals ≥ RM 5,000
+('Premium Commission',   'Extra 3% commission on deals ≥ RM 5,000',           'percentage', 'deal_value',   3.0000,  5000.00,  NULL,      '2024-01-01', NULL, 1),
+-- Tier: if monthly total sales RM 0–RM 9,999 → 2% kicker
+('Tier Bronze',          'Monthly total RM 0–RM 9,999: 2% kicker on each deal', 'tier',       'period_total', 2.0000,      0.00,  9999.99,   '2024-01-01', NULL, 1),
+-- Tier: monthly total RM 10k–RM 24,999 → 4% kicker
+('Tier Silver',          'Monthly total RM 10k–RM 24,999: 4% kicker per deal',  'tier',       'period_total', 4.0000, 10000.00, 24999.99,   '2024-01-01', NULL, 1),
+-- Tier: monthly total ≥ RM 25k → 6% kicker
+('Tier Gold',            'Monthly total ≥ RM 25,000: 6% kicker per deal',     'tier',       'period_total', 6.0000, 25000.00,  NULL,      '2024-01-01', NULL, 1);
 
 -- Standard demo login for every system we build: demoadmin / Demo@12345
 INSERT INTO users (role_id, name, email, username, password_hash, status)

@@ -51,10 +51,10 @@ function e(mixed $value): string
     return htmlspecialchars((string)$value, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8');
 }
 
-/** Format a number as currency. */
-function money(float $amount, string $symbol = '$'): string
+/** Format a number as currency - Malaysian Ringgit: "RM 1,234.50". */
+function money(float $amount, string $symbol = 'RM'): string
 {
-    return $symbol . number_format($amount, 2);
+    return $symbol . ' ' . number_format($amount, 2);
 }
 
 /** Return a Bootstrap badge class for deal/incentive status. */

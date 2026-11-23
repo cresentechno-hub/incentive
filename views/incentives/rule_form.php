@@ -83,18 +83,18 @@
 
       <div class="row g-3 mb-3">
         <div class="col-sm-6">
-          <label class="form-label fw-medium">Min Threshold ($)</label>
+          <label class="form-label fw-medium">Min Threshold (RM)</label>
           <div class="input-group">
-            <span class="input-group-text">$</span>
+            <span class="input-group-text">RM</span>
             <input type="number" step="0.01" min="0" name="min_threshold" class="form-control"
                    value="<?= e($rule['min_threshold'] ?? '0') ?>" placeholder="0.00">
           </div>
           <div class="form-text">Leave 0 for no minimum.</div>
         </div>
         <div class="col-sm-6">
-          <label class="form-label fw-medium">Max Threshold ($)</label>
+          <label class="form-label fw-medium">Max Threshold (RM)</label>
           <div class="input-group">
-            <span class="input-group-text">$</span>
+            <span class="input-group-text">RM</span>
             <input type="number" step="0.01" min="0" name="max_threshold" class="form-control"
                    value="<?= e($rule['max_threshold'] ?? '') ?>" placeholder="Unlimited">
           </div>
@@ -143,8 +143,8 @@ const rateHint       = document.getElementById('rateHint');
 function updateRateUI() {
   const type = ruleTypeSelect.value;
   if (type === 'flat') {
-    ratePrefix.textContent = '$';
-    rateHint.textContent   = '(fixed dollar amount)';
+    ratePrefix.textContent = 'RM';
+    rateHint.textContent   = '(fixed amount in RM)';
   } else if (type === 'percentage' || type === 'tier') {
     ratePrefix.textContent = '%';
     rateHint.textContent   = '(percentage of deal value)';

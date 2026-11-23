@@ -17,7 +17,7 @@
     ['label'=>'Total Agents',     'value'=>$stats['total_agents'] ?? 0,    'icon'=>'bi-people',       'bg'=>'#eef0ff','ic'=>'#7c5cfc'],
     ['label'=>'Approved Deals',   'value'=>$stats['approved_deals'] ?? 0,  'icon'=>'bi-check-circle', 'bg'=>'#e8f5e9','ic'=>'#28a745'],
     ['label'=>'Pending Approval', 'value'=>$stats['pending_deals'] ?? 0,   'icon'=>'bi-clock-history','bg'=>'#fff8e1','ic'=>'#fd7e14'],
-    ['label'=>'Approved Revenue', 'value'=>money($stats['total_approved_value'] ?? 0),'icon'=>'bi-currency-dollar','bg'=>'#e3f2fd','ic'=>'#0d6efd'],
+    ['label'=>'Approved Revenue', 'value'=>money($stats['total_approved_value'] ?? 0),'icon'=>'bi-cash-coin','bg'=>'#e3f2fd','ic'=>'#0d6efd'],
     ['label'=>'Pending Payouts',  'value'=>money($stats['pending_incentives'] ?? 0),  'icon'=>'bi-wallet2',          'bg'=>'#f9e8ff','ic'=>'#d63384'],
     ['label'=>'Draft Batches',    'value'=>$stats['draft_batches'] ?? 0,   'icon'=>'bi-file-earmark-text','bg'=>'#e8f5e9','ic'=>'#20c997'],
   ];
@@ -162,7 +162,7 @@ if (ctx) {
       responsive: true,
       plugins: { legend: { display: false } },
       scales: {
-        y: { ticks: { callback: v => "$" + v.toLocaleString() }, grid: { color: "#f0f0f0" } },
+        y: { ticks: { callback: v => "RM " + v.toLocaleString() }, grid: { color: "#f0f0f0" } },
         x: { grid: { display: false } }
       }
     }
