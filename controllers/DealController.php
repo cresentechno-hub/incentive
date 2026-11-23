@@ -67,6 +67,47 @@ class DealController
         redirect('deals');
     }
 
+    /**
+     * JSON for the Quotation No lookup on the deal form: quotations from the Job Order system matching ?q=
+     * (the secret key stays on the server; the browser only ever sees quotation info). Read-only.
+     */
+    public function quotations(mixed $id = null): void
+    {
+        Auth::require();
+        header('Content-Type: application/json');
+        header('Cache-Control: no-store');
+
+        $q = trim((string)($_GET['q'] ?? ''));
+        if (!JobOrderClient::isConfigured()) {
+            echo json_encode(['configured' => false, 'items' => [], 'errors' => []]);
+            return;
+        }
+        if (mb_strlen($q) < 2) {
+            echo json_encode(['configured' => true, 'items' => [], 'errors' => []]);
+            return;
+        }
+
+        $res   = JobOrderClient::search($q, 12);
+        $items = $res['items'];
+
+        // How many deals already carry each quotation no (so nobody logs the same quotation twice by accident).
+        if ($items) {
+            $nos  = array_values(array_unique(array_column($items, 'quotation_no')));
+            $in   = implode(',', array_fill(0, count($nos), '?'));
+            $rows = Database::fetchAll("SELECT product_service, COUNT(*) AS n FROM deals WHERE product_service IN ($in) GROUP BY product_service", $nos);
+            $counts = [];
+            foreach ($rows as $r) {
+                $counts[strtoupper((string)$r['product_service'])] = (int)$r['n'];
+            }
+            foreach ($items as &$it) {
+                $it['existing_deals'] = $counts[strtoupper($it['quotation_no'])] ?? 0;
+            }
+            unset($it);
+        }
+
+        echo json_encode(['configured' => true, 'items' => $items, 'errors' => $res['errors']]);
+    }
+
     public function edit(mixed $id = null): void
     {
         Auth::require();

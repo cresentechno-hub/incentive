@@ -24,5 +24,9 @@ defined('APP_URL')   || define('APP_URL',   'http://incentive-system');
 defined('BASE_PATH') || define('BASE_PATH', dirname(__FILE__));
 
 // ─── Session ─────────────────────────────────────────────────
+// Job Order system quotation lookup for the deal form (optional). Put the real list in config.local.php:
+//   define('JOBORDER_SOURCES', [ ['name' => 'CST-Tom', 'url' => 'https://cstjo.example.com', 'key' => '...'] ]);
+defined('JOBORDER_SOURCES') || define('JOBORDER_SOURCES', []);
+
 defined('SESSION_NAME')     || define('SESSION_NAME',     'incentive_sess');
 defined('SESSION_LIFETIME') || define('SESSION_LIFETIME', 3600 * 8); // 8 hours

@@ -111,3 +111,22 @@ Multiple rules can match a single deal — all matching rules create separate le
 - **Audit log** records every create/update/delete/approval action
 - **Session regeneration** on login
 - **HTTP-only session cookies**
+
+## Quotation lookup from the Job Order system (optional)
+
+The **Quotation No** box on *Log Deal* can search the Job Order system's quotation list (read-only). Picking one fills the
+quotation no, client name and quotation value; every incentive rule, approval and payout is unchanged. Without the setting
+below the box works exactly as before.
+
+1. In the Job Order system create a key for the company (`php database/make_api_key.php cst-tom`) and put it in that system's
+   `config/api_keys.php` (see its `docs/INTEGRATION_API.md`).
+2. Here, in `config.local.php` (git-ignored), add one line per company you want to pick from:
+
+```php
+define('JOBORDER_SOURCES', [
+    ['name' => 'CST-Tom', 'url' => 'https://cstjo.cresentech.com.my', 'key' => 'THE_KEY_FOR_CST_TOM'],
+]);
+```
+
+Use `https://` addresses (a plain `http://` address on the internet is refused so the key never travels in clear text).
+The key stays on the server: the browser only ever talks to this app (`/deals/quotations`).
