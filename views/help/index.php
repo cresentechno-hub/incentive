@@ -52,7 +52,7 @@
           $dealRows = [
               ['Client Name',   'The customer or company name for this deal.',                        'Acme Corp Sdn Bhd'],
               ['Quotation No',  'Your internal quotation or reference number.',                       'QT-2026-0142'],
-              ['Deal Value',    'Total value of the deal in dollars. Numbers only, no commas.',       '15000.00'],
+              ['Deal Value',    'Total value of the deal in RM (Malaysian Ringgit). Numbers only, no commas.',       '15000.00'],
               ['Notes',         'Optional remarks — delivery terms, special conditions, etc.',        'Customer requires delivery by Oct 31.'],
               ['Agent',         'Admin/Manager only — assign the deal to any active agent. Agents are automatically assigned to themselves.', 'Alice Sales'],
           ];
@@ -99,7 +99,7 @@
         <tbody>
           <tr>
             <td><span class="badge bg-info text-dark">flat</span></td>
-            <td>Pays a fixed dollar amount when the deal value falls within the min–max threshold.</td>
+            <td>Pays a fixed amount in RM when the deal value falls within the min–max threshold.</td>
             <td>Deal ≥ RM 1,000 → earn RM 50 flat</td>
           </tr>
           <tr>
@@ -126,7 +126,7 @@
           $ruleRows = [
               ['Rule Name',      'A short descriptive label, e.g. "Standard Commission" or "Tier Gold".'],
               ['Rule Type',      'flat, percentage, or tier (see above).'],
-              ['Rate Value',     'The dollar amount (flat) or percentage rate (percentage / tier).'],
+              ['Rate Value',     'The amount in RM (flat) or percentage rate (percentage / tier).'],
               ['Min Threshold',  'Minimum deal value (or monthly total for tier) to trigger this rule. Set 0 for no minimum.'],
               ['Max Threshold',  'Maximum deal value (or monthly total for tier). Leave blank for no upper limit.'],
               ['Start Date',     'The date from which this rule applies. Deals closing on or after this date are eligible.'],
