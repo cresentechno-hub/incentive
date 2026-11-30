@@ -63,7 +63,8 @@
         <p class="text-muted small">No data for this period.</p>
         <?php else: ?>
         <?php
-          $maxSales = max(array_column($topAgents, 'total_sales')) ?: 1;
+          $maxSales = (float)max(array_column($topAgents, 'total_sales'));
+          if ($maxSales <= 0) { $maxSales = 1; }
         ?>
         <?php foreach ($topAgents as $a): ?>
         <div class="mb-3">

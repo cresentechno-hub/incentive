@@ -103,11 +103,52 @@
   .table th { font-weight: 600; color: #495057; border-top: none; }
   .badge { font-size: .75rem; }
 
+  /* ── Mobile menu ─────────────────────── */
+  .menu-btn, .sidebar-close {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    touch-action: manipulation;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .menu-btn {
+    width: 44px; height: 44px;
+    margin-left: -.5rem; margin-right: .5rem;
+    border-radius: .5rem;
+    background: #7c5cfc; color: #fff;
+    font-size: 1.6rem; line-height: 1;
+  }
+  .sidebar-close {
+    position: absolute; top: 6px; right: 8px;
+    width: 44px; height: 44px;
+    background: transparent; color: #adb5bd;
+    font-size: 1.5rem;
+  }
+  #sidebarBackdrop {
+    display: none;
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,.5);
+    z-index: 1035;
+  }
+
   /* ── Responsive sidebar ──────────────── */
   @media (max-width: 767.98px) {
-    #sidebar { transform: translateX(-100%); }
-    #sidebar.show { transform: translateX(0); }
+    #sidebar {
+      transform: translateX(-100%);
+      height: 100vh; height: 100dvh;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      box-shadow: none;
+    }
+    #sidebar.show { transform: translateX(0); box-shadow: 4px 0 24px rgba(0,0,0,.35); }
+    #sidebar .brand { padding-right: 3.5rem; }
     #main { margin-left: 0; }
+    #topbar { padding: 0 1rem; }
+    .menu-btn, .sidebar-close { display: inline-flex; }
+    #sidebarBackdrop.show { display: block; }
+    body.menu-open { overflow: hidden; }
   }
 </style>
 </head>
@@ -116,11 +157,14 @@
 <?php if (Auth::check()): ?>
 
 <!-- ── Sidebar ──────────────────────────────────────── -->
-<nav id="sidebar">
+<nav id="sidebar" aria-label="Main menu">
   <a class="brand" href="<?= url('dashboard') ?>">
     <i class="bi bi-graph-up-arrow"></i>
     <?= APP_NAME ?>
   </a>
+  <button type="button" class="sidebar-close" id="sidebarClose" aria-label="Close menu">
+    <i class="bi bi-x-lg"></i>
+  </button>
 
   <div class="mt-2">
     <span class="nav-label">Main</span>
@@ -188,11 +232,13 @@
     </a>
   </div>
 </nav>
+<div id="sidebarBackdrop"></div>
 
 <!-- ── Main wrapper ─────────────────────────────────── -->
 <div id="main">
   <header id="topbar">
-    <button class="btn btn-sm btn-outline-secondary d-md-none me-2" id="sidebarToggle">
+    <button type="button" class="menu-btn" id="sidebarToggle"
+            aria-label="Open menu" aria-controls="sidebar" aria-expanded="false">
       <i class="bi bi-list"></i>
     </button>
     <span class="fw-semibold"><?= isset($pageTitle) ? e($pageTitle) : '' ?></span>
