@@ -1,0 +1,228 @@
+<?php
+/**
+ * Who can see what: every page and action, requested through the real router as each role.
+ *   php tests/test-access.php
+ * Uses a throw-away database (incentive_access_test); the incentive_system database is never touched.
+ * Each request runs in its own PHP process (the app ends a request with exit).
+ */
+if (PHP_SAPI !== 'cli') { exit; }
+define('MAIL_DRIVER', 'log');                                   // tests never send e-mail
+define('STORAGE_PATH', sys_get_temp_dir() . '/incentive-tests');
+@mkdir(STORAGE_PATH, 0700, true);
+
+const DB_NAME = 'incentive_access_test';
+define('APP_DEBUG', false);
+$root = dirname(__DIR__);
+
+// worker: the daily duplicate check
+if (($argv[1] ?? '') === '--daily') {
+    define('BASE_PATH', $root);
+    require $root . '/bootstrap.php';
+    echo json_encode(DuplicateAlert::daily());
+    exit;
+}
+
+// ── worker: one request ──
+if (($argv[1] ?? '') === '--request') {
+    $req = json_decode(base64_decode($argv[2]), true);
+    ini_set('session.use_cookies', '0');
+    ini_set('display_errors', '0');
+    session_start();
+    $_SESSION = $req['session'] + ['csrf_token' => 'test-token'];
+    $_SERVER['REQUEST_METHOD'] = $req['method'];
+    $_SERVER['REQUEST_URI'] = '/' . $req['path'];
+    parse_str((string) parse_url($_SERVER['REQUEST_URI'], PHP_URL_QUERY), $_GET);
+    $_POST = $req['method'] === 'POST' ? $req['post'] + ['csrf_token' => 'test-token'] : [];
+    ob_start();
+    register_shutdown_function(static function () {
+        $body = '';
+        while (ob_get_level() > 0) { $body = ob_get_clean() . $body; }
+        echo json_encode(['status' => http_response_code() ?: 200, 'body' => base64_encode($body)]);
+    });
+    require $root . '/public/index.php';
+    exit;
+}
+
+$server = new PDO('mysql:host=localhost;charset=utf8mb4', 'root', '', [PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+$server->exec('DROP DATABASE IF EXISTS ' . DB_NAME);
+$server->exec('CREATE DATABASE ' . DB_NAME . ' CHARACTER SET utf8mb4');
+$server->exec('USE ' . DB_NAME);
+$st = $server->query(file_get_contents($root . '/database/schema.sql'));
+while ($st->nextRowset()) {}
+unset($st);
+
+@unlink(STORAGE_PATH . '/mail.log'); @unlink(STORAGE_PATH . '/alerts.json');
+$pass = 0; $fail = 0;
+function ok(bool $c, string $label, string $detail = ''): void
+{
+    global $pass, $fail;
+    $c ? $pass++ : $fail++;
+    echo ($c ? '  PASS  ' : '  FAIL  ') . $label . (!$c && $detail !== '' ? "  [$detail]" : '') . "\n";
+}
+$add = static function (string $table, array $row) use ($server): int {
+    $server->prepare("INSERT INTO $table (" . implode(',', array_keys($row)) . ') VALUES (' . implode(',', array_fill(0, count($row), '?')) . ')')->execute(array_values($row));
+    return (int) $server->lastInsertId();
+};
+$value = static function (string $sql) use ($server) { return $server->query($sql)->fetchColumn(); };
+
+$role = static fn (string $n) => (int) $value("SELECT id FROM roles WHERE name='$n'");
+$mkUser = static fn (string $name, string $r, string $key, array $extra = []) => $add('users', ['role_id' => $role($r), 'name' => $name, 'email' => "$key@example.test", 'password_hash' => 'x'] + $extra);
+$manager = $mkUser('Manager Em', 'Manager', 'em');
+$annie = $mkUser('Agent Annie', 'Agent', 'annie');
+$bob = $mkUser('Agent Bob', 'Agent', 'bob', ['ic_no' => 'ZZB-IC-7777', 'bank_name' => 'ZZB Bank', 'bank_account_no' => '2222333344', 'contact_no' => '019-7654321']);
+$rule = (int) $value('SELECT id FROM incentive_rules LIMIT 1');
+$today = date('Y-m-d');
+$period = date('Y-m');
+$mkDeal = static fn (int $agent, string $client, float $v) => $add('deals', ['agent_id' => $agent, 'client_name' => $client, 'product_service' => "Q-$client", 'deal_value' => $v, 'closing_date' => $today, 'status' => 'Approved']);
+$dealA = $mkDeal($annie, 'ZZA-CLIENT', 1000);
+$dealB = $mkDeal($bob, 'ZZB-CLIENT', 8888);
+$dealOpen = $add('deals', ['agent_id' => $annie, 'client_name' => 'ZZA-OPEN', 'deal_value' => 50, 'closing_date' => $today, 'status' => 'Pending']);
+$batch = $add('payout_batches', ['batch_date' => $today, 'payout_period' => $period, 'status' => 'draft']);
+$mkFee = static fn (int $agent, int $deal, float $v) => $add('agent_incentives', ['agent_id' => $agent, 'deal_id' => $deal, 'rule_id' => $rule, 'earned_amount' => $v, 'status' => 'pending', 'payout_period' => $period, 'payout_batch_id' => $batch]);
+$mkFee($annie, $dealA, 111.11);
+$feeB = $mkFee($bob, $dealB, 999.99);
+
+$as = static function (?int $id, ?string $claimedRole = null) use ($value): array {
+    if ($id === null) { return []; }
+    $claimedRole ??= (string) $value("SELECT r.name FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=$id");
+    return ['user_id' => $id, 'user_role' => $claimedRole, 'user' => ['id' => $id, 'name' => 'Session copy', 'role_name' => $claimedRole]];
+};
+$request = static function (array $session, string $path, ?array $post = null): array {
+    $req = base64_encode(json_encode(['session' => $session, 'method' => $post === null ? 'GET' : 'POST', 'path' => $path, 'post' => $post ?? []]));
+    $out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --request ' . $req);
+    $res = json_decode($out, true);
+    return $res ? [$res['status'], base64_decode($res['body'])] : [0, $out];
+};
+$seesBob = static fn (string $body): array => array_values(array_filter(['ZZB-CLIENT', '999.99', '8,888.00', 'ZZB-IC', '2222333344', '019-7654321', 'Agent Bob'], static fn ($m) => str_contains($body, $m)));
+
+echo "== Agent: own pages show own data only ==\n";
+foreach ([
+    'dashboard' => '111.11', "dashboard?period=$period" => '111.11', 'deals' => 'ZZA-CLIENT', "deals?agent_id=$bob" => 'ZZA-CLIENT',
+    'deals?search=Bob' => null, 'incentives/ledger' => '111.11', "incentives/ledger?agent_id=$bob" => '111.11',
+    "incentives/ledger?agent_id=$bob&period=$period&status=pending" => '111.11', 'deals/create' => null, 'help' => null,
+] as $path => $own) {
+    [$c, $body] = $request($as($annie), $path);
+    ok($c === 200 && !$seesBob($body) && ($own === null || str_contains($body, $own)), "/$path", "$c " . implode(',', $seesBob($body)));
+}
+
+echo "\n== Agent: everything of others is refused ==\n";
+$before = $server->query('SELECT * FROM deals ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
+$gets = ['agents', "agents/view/$bob", "agents/view/$annie", "agents/edit/$bob", 'agents/create', 'incentives', 'incentives/rules', 'incentives/createRule', "incentives/editRule/$rule", 'incentives/calculate',
+    'payouts', 'payouts/create', "payouts/view/$batch", "payouts/export/$batch", 'quotations', "deals/edit/$dealB"];
+foreach ($gets as $path) {
+    [$c, $body] = $request($as($annie), $path);
+    ok($c === 403 && !$seesBob($body), "/$path", "$c " . implode(',', $seesBob($body)));
+}
+$posts = ["deals/update/$dealB" => ['client_name' => 'hacked', 'deal_value' => '1'], "deals/approve/$dealB" => [], "deals/reject/$dealB" => [], "deals/delete/$dealB" => [],
+    "agents/updateAgent/$bob" => ['bank_account_no' => '99999999'], 'agents/store' => [], 'incentives/process' => ['period' => $period], "incentives/approveIncentive/$feeB" => [],
+    "incentives/rejectIncentive/$feeB" => [], 'incentives/storeRule' => [], 'payouts/store' => ['payout_period' => $period], "payouts/complete/$batch" => [], "payouts/cancel/$batch" => [], 'quotations/sync' => []];
+foreach ($posts as $path => $data) {
+    [$c, $body] = $request($as($annie), $path, $data);
+    ok($c === 403 && !$seesBob($body), "POST /$path", (string) $c);
+}
+ok($server->query('SELECT * FROM deals ORDER BY id')->fetchAll(PDO::FETCH_ASSOC) === $before
+    && $value("SELECT bank_account_no FROM users WHERE id=$bob") === '2222333344'
+    && $value("SELECT status FROM agent_incentives WHERE id=$feeB") === 'pending'
+    && $value("SELECT status FROM payout_batches WHERE id=$batch") === 'draft', 'and nothing was changed');
+
+$request($as($annie), 'deals/store', ['agent_id' => $bob, 'client_name' => 'ZZA-NEW', 'deal_value' => '5']);
+ok((int) $value("SELECT agent_id FROM deals WHERE client_name='ZZA-NEW'") === $annie, 'a deal an agent logs is always their own, whatever agent is sent');
+$request($as($annie), "deals/update/$dealOpen", ['agent_id' => $bob, 'client_name' => 'ZZA-OPEN', 'deal_value' => '60']);
+ok((int) $value("SELECT agent_id FROM deals WHERE id=$dealOpen") === $annie, 'an agent cannot move a deal to someone else');
+
+echo "\n== Approved / Paid deals are locked for Agents ==\n";
+ok((float) $value("SELECT deal_value FROM deals WHERE id=$dealOpen") === 60.0, 'a Pending deal can still be changed by its agent');
+foreach (['Approved', 'Paid'] as $status) {
+    $server->exec("UPDATE deals SET status='$status' WHERE id=$dealA");
+    [$c, $body] = $request($as($annie), "deals/edit/$dealA");
+    ok($c === 302 && !str_contains($body, 'name="deal_value"'), "$status deal: no edit form", (string) $c);
+    [$c] = $request($as($annie), "deals/update/$dealA", ['client_name' => 'ZZA-CLIENT', 'deal_value' => '999999']);
+    ok($c === 302 && (float) $value("SELECT deal_value FROM deals WHERE id=$dealA") === 1000.0, "$status deal: value cannot be changed", (string) $c);
+}
+[$c, $body] = $request($as($annie), 'deals');
+ok(str_contains($body, 'bi-lock') && !str_contains($body, "deals/edit/$dealA\"") && str_contains($body, "deals/edit/$dealOpen\""), 'the list shows a lock instead of the pencil');
+$server->exec("UPDATE deals SET status='Approved' WHERE id=$dealA");
+[$c] = $request($as($manager), "deals/update/$dealA", ['agent_id' => $annie, 'client_name' => 'ZZA-CLIENT', 'deal_value' => '1001']);
+ok((float) $value("SELECT deal_value FROM deals WHERE id=$dealA") === 1001.0, 'a Manager can still correct an Approved deal', (string) $c);
+
+echo "\n== One quotation, one deal ==\n";
+$countOf = static fn (string $no) => (int) $value("SELECT COUNT(*) FROM deals WHERE product_service='$no'");
+[$c, $body] = $request($as($annie), 'deals/store', ['client_name' => 'ZZA-DUP', 'product_service' => 'q-zzb-client', 'deal_value' => '5']);
+ok($c === 200 && $countOf('Q-ZZB-CLIENT') === 1 && str_contains($body, 'already logged on another deal'), 'a quotation on someone else\'s deal cannot be logged again (any capitals)', (string) $c);
+ok(!str_contains($body, 'Agent Bob') && !str_contains($body, "deal #$dealB"), 'and the agent is not told whose it is');
+[, $body] = $request($as($manager), 'deals/store', ['agent_id' => $annie, 'client_name' => 'ZZA-DUP', 'product_service' => 'Q-ZZB-CLIENT', 'deal_value' => '5']);
+ok($countOf('Q-ZZB-CLIENT') === 1 && str_contains($body, "deal #$dealB"), 'a Manager is told which deal has it');
+$request($as($annie), "deals/update/$dealOpen", ['client_name' => 'ZZA-OPEN', 'product_service' => 'Q-ZZB-CLIENT', 'deal_value' => '60']);
+ok($countOf('Q-ZZB-CLIENT') === 1, 'an edit cannot switch a deal to a used number');
+foreach (['ZZA-BLANK1', 'ZZA-BLANK2'] as $client) {
+    $request($as($annie), 'deals/store', ['client_name' => $client, 'product_service' => '', 'deal_value' => '5']);
+}
+ok((int) $value("SELECT COUNT(*) FROM deals WHERE client_name LIKE 'ZZA-BLANK%'") === 2, 'deals without a quotation no are not restricted');
+$server->exec("UPDATE deals SET status='Rejected' WHERE id=$dealB");
+$request($as($annie), 'deals/store', ['client_name' => 'ZZA-AFTER', 'product_service' => 'Q-ZZB-CLIENT', 'deal_value' => '5']);
+ok($countOf('Q-ZZB-CLIENT') === 2, 'a rejected deal frees its number');
+$server->exec("UPDATE deals SET status='Approved' WHERE id=$dealB");
+
+// duplicates that already exist can still be edited, but only one can be approved
+$twin1 = $add('deals', ['agent_id' => $annie, 'client_name' => 'ZZA-TWIN', 'product_service' => 'Q-TWIN', 'deal_value' => 10, 'closing_date' => $today, 'status' => 'Pending']);
+$twin2 = $add('deals', ['agent_id' => $annie, 'client_name' => 'ZZA-TWIN', 'product_service' => 'Q-TWIN', 'deal_value' => 10, 'closing_date' => $today, 'status' => 'Pending']);
+$request($as($annie), "deals/update/$twin2", ['client_name' => 'ZZA-TWIN fixed', 'product_service' => 'Q-TWIN', 'deal_value' => '10']);
+ok($value("SELECT client_name FROM deals WHERE id=$twin2") === 'ZZA-TWIN fixed', 'an existing duplicate can still be corrected');
+$request($as($manager), "deals/approve/$twin1", []);
+$request($as($manager), "deals/approve/$twin2", []);
+ok($value("SELECT status FROM deals WHERE id=$twin1") === 'Approved' && $value("SELECT status FROM deals WHERE id=$twin2") === 'Pending', 'only the first of two duplicates can be approved');
+
+echo "\n== E-mail alerts ==\n";
+$mailLog = STORAGE_PATH . '/mail.log';
+$mails = static fn (): string => is_file($mailLog) ? (string) file_get_contents($mailLog) : '';
+$count = static fn (): int => substr_count($mails(), "\nSubject: ");
+ok(str_contains($mails(), 'To: andyyoon@cresentech.com.my') && str_contains($mails(), 'Subject: Duplicate quotation q-zzb-client stopped') && str_contains($mails(), 'Agent Annie') && str_contains($mails(), "deal #$dealB - Agent Bob"), 'a stopped attempt is e-mailed with who tried and which deal has the number');
+ok(str_contains($mails(), "Tried to     : approve deal #$twin2"), 'so is a stopped approval');
+$before = $count();
+$request($as($annie), 'deals/store', ['client_name' => 'ZZA-DUP', 'product_service' => 'q-zzb-client', 'deal_value' => '5']);
+ok($count() === $before, 'repeating the same attempt does not send another e-mail within the hour');
+[$c, $body] = $request($as($annie), 'deals/store', ['client_name' => 'ZZA-X', 'product_service' => "Q-TWIN\r\nBcc: other@example.test", 'deal_value' => '5']);
+ok(!preg_match('/^Bcc:/m', $mails()), 'typed text cannot add a mail header');
+$daily = static fn (): string => (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --daily');
+$before = $count();
+$first = json_decode($daily(), true);
+ok(($first['found'] ?? 0) >= 2 && $first['sent'] === true && $count() === $before + 1 && str_contains($mails(), 'Quotation Q-TWIN is on 2 deals'), 'the daily check e-mails duplicates that already exist', json_encode($first));
+$again = json_decode($daily(), true);
+ok($again['sent'] === false && $count() === $before + 1, 'and does not repeat the same list the next day');
+
+echo "\n== Manager: sees every agent's fees ==\n";
+foreach (['dashboard', 'deals', 'incentives/ledger', "agents/view/$bob", "payouts/view/$batch", "payouts/export/$batch"] as $path) {
+    [$c, $body] = $request($as($manager), $path);
+    ok($c === 200 && $seesBob($body), "/$path", (string) $c);
+}
+foreach (['agents/create', "agents/edit/$bob", 'incentives/createRule'] as $path) {
+    [$c] = $request($as($manager), $path);
+    ok($c === 403, "Admin only: /$path", (string) $c);
+}
+foreach (["agents/updateAgent/$bob", "deals/delete/$dealB", "payouts/complete/$batch"] as $path) {
+    [$c] = $request($as($manager), $path, []);
+    ok($c === 403, "Admin only: POST /$path", (string) $c);
+}
+
+echo "\n== Signed out ==\n";
+foreach (['dashboard', 'deals', 'incentives/ledger', "agents/view/$bob", "payouts/export/$batch", 'quotations', 'deals/quotations?q=ZZ'] as $path) {
+    [$c, $body] = $request([], $path);
+    ok($c === 302 && !$seesBob($body), "/$path goes to sign-in", (string) $c);
+}
+
+echo "\n== Changes apply at once, even to someone already signed in ==\n";
+$server->exec("UPDATE users SET role_id=" . $role('Agent') . " WHERE id=$manager");
+[$c, $body] = $request($as($manager, 'Manager'), 'incentives/ledger');
+ok($c === 200 && !$seesBob($body), 'a Manager changed to Agent no longer sees others\' fees', "$c " . implode(',', $seesBob($body)));
+[$c] = $request($as($manager, 'Manager'), "agents/view/$bob");
+ok($c === 403, 'and loses the Manager pages', (string) $c);
+$server->exec("UPDATE users SET status='inactive' WHERE id=$annie");
+[$c, $body] = $request($as($annie, 'Agent'), 'incentives/ledger');
+ok($c === 302 && !str_contains($body, '111.11'), 'a deactivated user is signed out', (string) $c);
+$server->exec("DELETE FROM users WHERE id=$manager");
+[$c] = $request(['user_id' => $manager, 'user_role' => 'Manager', 'user' => []], 'payouts');
+ok($c === 302, 'so is a deleted one', (string) $c);
+
+$server->exec('DROP DATABASE ' . DB_NAME);
+echo "\n$pass passed, $fail failed\n";
+exit($fail ? 1 : 0);

@@ -1,5 +1,5 @@
-<?php $pageTitle = $deal ? 'Edit Deal' : 'Log New Deal'; ?>
 <?php $isEdit   = !empty($deal['id']); ?>
+<?php $pageTitle = $isEdit ? 'Edit Deal' : 'Log New Deal'; ?>
 
 <div class="row justify-content-center">
 <div class="col-lg-7">
@@ -149,10 +149,10 @@
       if (it.existing_deals > 0) {
         var warn = document.createElement('div');
         warn.className = 'small text-danger';
-        warn.textContent = 'Already logged on ' + it.existing_deals + ' deal' + (it.existing_deals > 1 ? 's' : '') + '.';
+        warn.textContent = 'Already logged on a deal - it cannot be used again.';
         b.appendChild(warn);
       }
-      if (it.stage_code === '8') {
+      if (/cancel/i.test(it.stage_name)) {
         var can = document.createElement('div');
         can.className = 'small text-danger';
         can.textContent = 'Job order stage: ' + it.stage_name;

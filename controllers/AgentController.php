@@ -56,7 +56,7 @@ class AgentController
             'username'      => $this->username($_POST),
             'password_hash' => password_hash((string)$_POST['password'], PASSWORD_BCRYPT),
             'status'        => 'active',
-        ]);
+        ] + $this->details($_POST));
 
         AuditLog::record('USER_CREATED', 'users', $userId);
         Session::flash('success', 'User account created.');
@@ -100,12 +100,12 @@ class AgentController
             'email'    => Security::email($_POST['email']),
             'username' => $this->username($_POST),
             'status'   => in_array($_POST['status'] ?? '', ['active', 'inactive']) ? $_POST['status'] : 'active',
-        ];
+        ] + $this->details($_POST);
         if (!empty($_POST['password'])) {
             $updates['password_hash'] = password_hash((string)$_POST['password'], PASSWORD_BCRYPT);
         }
 
-        AuditLog::record('USER_UPDATED', 'users', (int)$id, $agent, $updates);
+        AuditLog::record('USER_UPDATED', 'users', (int)$id, $this->forAudit($agent), $this->forAudit($updates));
         User::update((int)$id, $updates);
         Session::flash('success', 'User updated.');
         redirect('agents');
@@ -118,9 +118,47 @@ class AgentController
         return $u === '' ? null : $u;
     }
 
+    /** Optional personal and bank details: column => [label, pattern, what is allowed]. */
+    private const DETAILS = [
+        'ic_no'           => ['IC No', '/^[A-Za-z0-9 \-]{5,20}$/', '5-20 letters, numbers, spaces or dashes'],
+        'contact_no'      => ['Contact No', '/^[0-9+() \-]{7,20}$/', '7-20 numbers, spaces, + ( ) or dashes'],
+        'address'         => ['Address', '/^.{1,500}$/us', 'up to 500 characters'],
+        'bank_name'       => ['Bank', '/^[A-Za-z0-9][A-Za-z0-9 .&()\'\/\-]{1,99}$/', '2-100 letters or numbers'],
+        'bank_account_no' => ['Account No', '/^[0-9][0-9 \-]{4,29}$/', '5-30 numbers, spaces or dashes'],
+    ];
+
+    /** The detail fields as stored: trimmed, and NULL when left blank. */
+    private function details(array $data): array
+    {
+        $out = [];
+        foreach (array_keys(self::DETAILS) as $field) {
+            $v = Security::sanitize($data[$field] ?? '');
+            $out[$field] = $v === '' ? null : str_replace("\r\n", "\n", $v);
+        }
+        return $out;
+    }
+
+    /** The audit trail records that details changed, without keeping password hashes or full IC / account numbers. */
+    private function forAudit(array $row): array
+    {
+        unset($row['password_hash']);
+        foreach (['ic_no', 'bank_account_no'] as $field) {
+            if (!empty($row[$field])) {
+                $row[$field] = '****' . substr($row[$field], -4);
+            }
+        }
+        return $row;
+    }
+
     private function validate(array $data, ?int $ignoreId = null, bool $requirePassword = true): array
     {
         $errors = [];
+        foreach ($this->details($data) as $field => $value) {
+            [$label, $pattern, $allowed] = self::DETAILS[$field];
+            if ($value !== null && !preg_match($pattern, $value)) {
+                $errors[] = "$label must be $allowed.";
+            }
+        }
         if (empty(trim($data['name'] ?? ''))) {
             $errors[] = 'Name is required.';
         }

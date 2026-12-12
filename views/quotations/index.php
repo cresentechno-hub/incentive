@@ -1,0 +1,124 @@
+<?php $pageTitle = 'Quotations'; ?>
+<?php
+$pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_query(
+    array_filter(['search' => $filters['search'], 'show' => $filters['show']], 'strlen') + ['page' => $p]
+);
+?>
+
+<div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
+  <h4 class="fw-bold mb-0">Quotations <span class="text-muted fs-6">from the Job Order system</span></h4>
+  <?php if ($ready && $configured): ?>
+  <form method="POST" action="<?= url('quotations/sync') ?>">
+    <?= Security::csrfField() ?>
+    <button class="btn btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i> Update now</button>
+  </form>
+  <?php endif; ?>
+</div>
+
+<?php if (!$ready || !$configured): ?>
+<div class="alert alert-info">
+  The daily import is not set up yet<?= !$ready ? ' (the quotations table is missing)' : ' (no Job Order system is configured)' ?>.
+  See <code>deploy/QUOTATION_SYNC.md</code>.
+</div>
+<?php endif; ?>
+
+<?php if ($status): ?>
+<p class="small text-muted mb-2">
+  Last updated:
+  <?php foreach ($status as $s): ?>
+  <?php $old = strtotime($s['last_sync']) < time() - 2 * 86400; ?>
+  <span class="me-3 <?= $old ? 'text-danger' : '' ?>">
+    <strong><?= e($s['company']) ?></strong> <?= e(date('d M Y H:i', strtotime($s['last_sync']))) ?>
+    (<?= (int) $s['n'] ?>)<?= $old ? ' - more than 2 days ago, check the daily job' : '' ?>
+  </span>
+  <?php endforeach; ?>
+</p>
+<?php endif; ?>
+
+<div class="card shadow-sm mb-3">
+  <div class="card-body py-2">
+    <form class="row g-2" method="GET" action="<?= url('quotations') ?>">
+      <div class="col-auto">
+        <input type="text" name="search" class="form-control form-control-sm"
+               placeholder="Quotation / client / invoice…" value="<?= e($filters['search']) ?>">
+      </div>
+      <div class="col-auto">
+        <select name="show" class="form-select form-select-sm">
+          <option value="">All quotations</option>
+          <option value="open"   <?= $filters['show'] === 'open' ? 'selected' : '' ?>>No deal yet</option>
+          <option value="logged" <?= $filters['show'] === 'logged' ? 'selected' : '' ?>>Has a deal</option>
+        </select>
+      </div>
+      <div class="col-auto">
+        <button class="btn btn-sm btn-secondary">Filter</button>
+        <a href="<?= url('quotations') ?>" class="btn btn-sm btn-outline-secondary">Reset</a>
+      </div>
+    </form>
+  </div>
+</div>
+
+<div class="card shadow-sm">
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead class="table-light">
+          <tr>
+            <th>Quotation No</th>
+            <th>Client</th>
+            <th>Invoice No</th>
+            <th>Created</th>
+            <th class="text-end">Value</th>
+            <th>Deal</th>
+          </tr>
+        </thead>
+        <tbody>
+        <?php foreach ($list['rows'] as $q): ?>
+        <tr>
+          <td class="fw-medium">
+            <?= e($q['quotation_no']) ?>
+            <div class="small text-muted"><?= e($q['company']) ?></div>
+          </td>
+          <td>
+            <?= e($q['client_name']) ?>
+            <?php if (stripos($q['stage_name'], 'cancel') !== false): ?>
+            <span class="badge bg-danger"><?= e($q['stage_name']) ?></span>
+            <?php endif; ?>
+          </td>
+          <td><?= $q['invoice_no'] !== '' ? e($q['invoice_no']) : '<span class="text-muted">—</span>' ?></td>
+          <td class="text-nowrap"><?= $q['created_date'] ? e(date('d M Y', strtotime($q['created_date']))) : '—' ?></td>
+          <td class="text-end text-nowrap"><?= money((float) $q['quotation_value']) ?></td>
+          <td>
+            <?php foreach ($q['deals'] as $d): ?>
+            <div class="text-nowrap">
+              <a href="<?= url('deals/edit/' . $d['id']) ?>">#<?= (int) $d['id'] ?> <?= e($d['agent_name']) ?></a>
+              <span class="badge bg-<?= statusBadge($d['status']) ?>"><?= e($d['status']) ?></span>
+            </div>
+            <?php endforeach; ?>
+            <?php if (!array_filter($q['deals'], static fn ($d) => $d['status'] !== 'Rejected')): ?>
+            <a class="btn btn-sm btn-outline-primary py-0" href="<?= url('deals/create') ?>?quotation=<?= (int) $q['id'] ?>">Log deal</a>
+            <?php endif; ?>
+          </td>
+        </tr>
+        <?php endforeach; ?>
+        <?php if (!$list['rows']): ?>
+        <tr>
+          <td colspan="6" class="text-center text-muted py-4">
+            <i class="bi bi-inbox fs-4 d-block mb-1"></i>No quotations found.
+          </td>
+        </tr>
+        <?php endif; ?>
+        </tbody>
+      </table>
+    </div>
+  </div>
+  <div class="card-footer d-flex justify-content-between align-items-center small text-muted">
+    <span><?= (int) $list['total'] ?> quotation(s)</span>
+    <?php if ($list['pages'] > 1): ?>
+    <span>
+      <?php if ($list['page'] > 1): ?><a class="me-2" href="<?= e($pageUrl($list['page'] - 1)) ?>">&laquo; Previous</a><?php endif; ?>
+      Page <?= (int) $list['page'] ?> of <?= (int) $list['pages'] ?>
+      <?php if ($list['page'] < $list['pages']): ?><a class="ms-2" href="<?= e($pageUrl($list['page'] + 1)) ?>">Next &raquo;</a><?php endif; ?>
+    </span>
+    <?php endif; ?>
+  </div>
+</div>

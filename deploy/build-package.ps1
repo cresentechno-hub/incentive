@@ -47,7 +47,7 @@ $sql  = $sql -replace 'DEFINER=`[^`]*`@`[^`]*`', ''
 $zipFile = Join-Path $out 'incentive-system.zip'
 if (Test-Path $zipFile) { Remove-Item $zipFile -Force }
 
-$excludeDirs  = @('deploy', '.git', '.claude')
+$excludeDirs  = @('deploy', '.git', '.claude', 'tests')
 $excludeFiles = @('public/setup.php', 'public/router.php', 'SETUP.md', 'config.local.php', '.gitignore')
 
 $zip = [System.IO.Compression.ZipFile]::Open($zipFile, 'Create')
@@ -57,7 +57,7 @@ try {
         $top = $rel.Split('/')[0]
         if ($excludeDirs -contains $top)       { return }
         if ($excludeFiles -contains $rel)      { return }
-        if ($rel -like 'storage/*.log')        { return }
+        if ($rel -like 'storage/*.log' -or $rel -eq 'storage/alerts.json') { return }
         [void][System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $_.FullName, $rel, 'Optimal')
     }
 } finally { $zip.Dispose() }

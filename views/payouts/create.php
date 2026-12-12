@@ -1,4 +1,4 @@
-﻿<?php $pageTitle = 'New Payout Batch'; ?>
+<?php $pageTitle = 'New Payout Batch'; ?>
 
 <div class="row justify-content-center">
 <div class="col-lg-6">
@@ -11,7 +11,7 @@
 </div>
 
 <div class="alert alert-info py-2 mb-3" style="font-size:.83rem">
-  Creating a batch will <strong>approve all pending incentives</strong> for the chosen period
+  Creating a batch will <strong>approve all incentives not yet in a batch</strong> for the chosen period
   and group them into this batch for payout processing.
 </div>
 
@@ -28,7 +28,7 @@
 
       <?php if (!empty($periods)): ?>
       <div class="mb-3">
-        <label class="form-label text-muted small">Periods with pending incentives:</label>
+        <label class="form-label text-muted small">Periods with incentives waiting:</label>
         <div class="d-flex flex-wrap gap-2">
           <?php foreach ($periods as $row): ?>
           <button type="button" class="btn btn-sm btn-outline-warning period-pill"

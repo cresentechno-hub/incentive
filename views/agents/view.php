@@ -8,6 +8,18 @@
   <span class="badge bg-secondary"><?= e($agent['role_name']) ?></span>
 </div>
 
+<!-- Personal and bank details -->
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <dl class="row mb-0 small">
+      <?php foreach (['IC No' => 'ic_no', 'Contact No' => 'contact_no', 'Address' => 'address', 'Bank' => 'bank_name', 'Account No' => 'bank_account_no'] as $label => $field): ?>
+      <dt class="col-sm-3 col-md-2 text-muted fw-normal"><?= e($label) ?></dt>
+      <dd class="col-sm-9 col-md-10 mb-1"><?= nl2br(e($agent[$field] ?? '—')) ?></dd>
+      <?php endforeach; ?>
+    </dl>
+  </div>
+</div>
+
 <!-- Period selector -->
 <form class="mb-4 d-flex gap-2" method="GET">
   <input type="hidden" name="route" value="agents/view/<?= e($agent['id']) ?>">

@@ -42,20 +42,29 @@
 <div class="card shadow-sm mb-3">
   <div class="card-header border-0 bg-transparent pt-3 d-flex justify-content-between align-items-center">
     <h6 class="fw-semibold mb-0">Agent Payout Summary</h6>
+    <?php if ($batch['status'] !== 'cancelled'): ?>
     <a href="<?= url('payouts/export/' . $batch['id']) ?>" class="btn btn-sm btn-outline-secondary">
       <i class="bi bi-download me-1"></i> Export CSV
     </a>
+    <?php endif; ?>
   </div>
   <div class="card-body p-0">
     <div class="table-responsive">
       <table class="table table-hover mb-0">
         <thead class="table-light">
-          <tr><th>Agent</th><th>Incentives</th><th>Total Earned</th><th>Paid</th><th>Pending</th></tr>
+          <tr><th>Agent</th><th>Bank / Account No</th><th>Incentives</th><th>Total Earned</th><th>Paid</th><th>To Pay</th></tr>
         </thead>
         <tbody>
         <?php foreach ($summary as $s): ?>
         <tr>
           <td class="fw-medium"><?= e($s['agent_name']) ?></td>
+          <td>
+            <?php if ($s['bank_account_no']): ?>
+            <?= e($s['bank_name']) ?> <span class="text-nowrap"><?= e($s['bank_account_no']) ?></span>
+            <?php else: ?>
+            <span class="text-danger small">no bank account</span>
+            <?php endif; ?>
+          </td>
           <td><?= e($s['incentive_count']) ?></td>
           <td class="fw-semibold text-success"><?= money($s['total_earned']) ?></td>
           <td><?= money($s['total_paid']) ?></td>
@@ -63,7 +72,7 @@
         </tr>
         <?php endforeach; ?>
         <?php if (empty($summary)): ?>
-        <tr><td colspan="5" class="text-center text-muted py-3">No incentives in this batch.</td></tr>
+        <tr><td colspan="6" class="text-center text-muted py-3"><?= $batch['status'] === 'cancelled' ? 'This batch was cancelled; its incentives went back to pending.' : 'No incentives in this batch.' ?></td></tr>
         <?php endif; ?>
         </tbody>
       </table>

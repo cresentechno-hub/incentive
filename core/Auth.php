@@ -2,9 +2,31 @@
 
 class Auth
 {
+    /** User id already re-checked against the database during this request. */
+    private static ?int $verified = null;
+
+    /**
+     * Signed in AND the account is still active. The role is re-read from the database on every request, so a role
+     * change, deactivation or deletion applies at once - not only after the person next signs in.
+     */
     public static function check(): bool
     {
-        return Session::has('user_id');
+        $id = Session::get('user_id');
+        if ($id === null) {
+            return false;
+        }
+        if (self::$verified !== (int)$id) {
+            $user = User::findWithRole((int)$id);
+            if (!$user || $user['status'] !== 'active') {
+                self::logout();
+                return false;
+            }
+            unset($user['password_hash']);
+            Session::set('user_role', $user['role_name']);
+            Session::set('user', $user);
+            self::$verified = (int)$id;
+        }
+        return true;
     }
 
     public static function user(): ?array

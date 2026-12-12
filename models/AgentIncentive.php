@@ -17,6 +17,10 @@ class AgentIncentive extends BaseModel
             $where[]  = 'ai.payout_period = ?';
             $params[] = $filters['period'];
         }
+        if (isset($filters['batch_id'])) {
+            $where[]  = 'ai.payout_batch_id = ?';
+            $params[] = (int)$filters['batch_id'];
+        }
         if (!empty($filters['status'])) {
             $where[]  = 'ai.status = ?';
             $params[] = $filters['status'];
@@ -24,8 +28,8 @@ class AgentIncentive extends BaseModel
 
         $whereClause = implode(' AND ', $where);
         return Database::fetchAll(
-            "SELECT ai.*, u.name AS agent_name, ir.name AS rule_name,
-                    ir.rule_type, d.client_name, d.deal_value
+            "SELECT ai.*, u.name AS agent_name, u.ic_no, u.bank_name, u.bank_account_no,
+                    ir.name AS rule_name, ir.rule_type, d.client_name, d.deal_value
              FROM agent_incentives ai
              JOIN users u ON ai.agent_id = u.id
              JOIN incentive_rules ir ON ai.rule_id = ir.id
@@ -36,21 +40,21 @@ class AgentIncentive extends BaseModel
         );
     }
 
-    /** Summary per agent for a period. */
-    public static function getPeriodAgentSummary(string $period): array
+    /** Summary per agent for one payout batch. total_pending = in the batch, not yet paid. */
+    public static function getBatchAgentSummary(int $batchId): array
     {
         return Database::fetchAll(
-            "SELECT ai.agent_id, u.name AS agent_name,
+            "SELECT ai.agent_id, u.name AS agent_name, u.bank_name, u.bank_account_no,
                     COUNT(*) AS incentive_count,
                     SUM(ai.earned_amount) AS total_earned,
                     SUM(CASE WHEN ai.status='paid' THEN ai.earned_amount ELSE 0 END) AS total_paid,
-                    SUM(CASE WHEN ai.status='pending' THEN ai.earned_amount ELSE 0 END) AS total_pending
+                    SUM(CASE WHEN ai.status='approved' THEN ai.earned_amount ELSE 0 END) AS total_pending
              FROM agent_incentives ai
              JOIN users u ON ai.agent_id = u.id
-             WHERE ai.payout_period = ?
-             GROUP BY ai.agent_id, u.name
+             WHERE ai.payout_batch_id = ?
+             GROUP BY ai.agent_id, u.name, u.bank_name, u.bank_account_no
              ORDER BY total_earned DESC",
-            [$period]
+            [$batchId]
         );
     }
 
@@ -73,13 +77,13 @@ class AgentIncentive extends BaseModel
         return (float)($row['total'] ?? 0);
     }
 
-    /** Approve all pending incentives for a payout batch. */
+    /** Put every unbatched incentive of the period into the batch: pending, and those approved by hand on the Ledger. */
     public static function approveForBatch(int $batchId, string $period): int
     {
         return Database::execute(
             "UPDATE agent_incentives
              SET status = 'approved', payout_batch_id = ?
-             WHERE payout_period = ? AND status = 'pending'",
+             WHERE payout_period = ? AND status IN ('pending','approved') AND payout_batch_id IS NULL",
             [$batchId, $period]
         );
     }

@@ -186,6 +186,13 @@
     </a>
 
     <?php if (Auth::can('Admin', 'Manager')): ?>
+    <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/quotations') ? 'active' : '' ?>"
+       href="<?= url('quotations') ?>">
+      <i class="bi bi-receipt"></i> Quotations
+    </a>
+    <?php endif; ?>
+
+    <?php if (Auth::can('Admin', 'Manager')): ?>
     <span class="nav-label">Incentives</span>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], 'incentives/rules') ? 'active' : '' ?>"
        href="<?= url('incentives/rules') ?>">

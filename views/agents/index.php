@@ -14,12 +14,13 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0">
         <thead class="table-light">
-          <tr><th>Name</th><th>Username</th><th>Email</th><th>Role</th><th>Team</th><th>Status</th><th>Actions</th></tr>
+          <tr><th>Name</th><th>Contact No</th><th>Username</th><th>Email</th><th>Role</th><th>Team</th><th>Status</th><th>Actions</th></tr>
         </thead>
         <tbody>
         <?php foreach ($agents as $a): ?>
         <tr>
           <td class="fw-medium"><?= e($a['name']) ?></td>
+          <td class="text-nowrap"><?= e($a['contact_no'] ?? '—') ?></td>
           <td><?= e($a['username'] ?? '—') ?></td>
           <td><?= e($a['email']) ?></td>
           <td>
@@ -55,7 +56,7 @@
         <?php endforeach; ?>
         <?php if (empty($agents)): ?>
         <tr>
-          <td colspan="6" class="text-center text-muted py-4">No users found.</td>
+          <td colspan="8" class="text-center text-muted py-4">No users found.</td>
         </tr>
         <?php endif; ?>
         </tbody>

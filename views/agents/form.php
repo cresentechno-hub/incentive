@@ -31,6 +31,42 @@
                value="<?= e($agent['name'] ?? '') ?>" required maxlength="100">
       </div>
 
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+          <label class="form-label fw-medium">IC No</label>
+          <input type="text" name="ic_no" class="form-control" value="<?= e($agent['ic_no'] ?? '') ?>"
+                 maxlength="20" autocomplete="off" placeholder="IC or passport no">
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label fw-medium">Contact No</label>
+          <input type="tel" name="contact_no" class="form-control" value="<?= e($agent['contact_no'] ?? '') ?>"
+                 maxlength="20" autocomplete="off" placeholder="e.g. 012-345 6789">
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label class="form-label fw-medium">Address</label>
+        <textarea name="address" class="form-control" rows="3" maxlength="500"><?= e($agent['address'] ?? '') ?></textarea>
+      </div>
+
+      <div class="row g-3 mb-3">
+        <div class="col-sm-6">
+          <label class="form-label fw-medium">Bank</label>
+          <input type="text" name="bank_name" class="form-control" value="<?= e($agent['bank_name'] ?? '') ?>"
+                 maxlength="100" list="banks" autocomplete="off" placeholder="Choose or type">
+          <datalist id="banks">
+            <?php foreach (['Maybank', 'CIMB Bank', 'Public Bank', 'RHB Bank', 'Hong Leong Bank', 'AmBank', 'Bank Islam', 'Bank Rakyat', 'Bank Muamalat', 'BSN', 'Affin Bank', 'Alliance Bank', 'OCBC Bank', 'UOB', 'HSBC', 'Standard Chartered'] as $bank): ?>
+            <option value="<?= e($bank) ?>"></option>
+            <?php endforeach; ?>
+          </datalist>
+        </div>
+        <div class="col-sm-6">
+          <label class="form-label fw-medium">Account No</label>
+          <input type="text" name="bank_account_no" class="form-control" value="<?= e($agent['bank_account_no'] ?? '') ?>"
+                 maxlength="30" inputmode="numeric" autocomplete="off">
+        </div>
+      </div>
+
       <div class="mb-3">
         <label class="form-label fw-medium">Email <span class="text-danger">*</span></label>
         <input type="email" name="email" class="form-control"

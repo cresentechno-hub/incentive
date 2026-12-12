@@ -58,6 +58,7 @@
             <th>Client</th>
             <?php if (!Auth::isAgent()): ?><th>Agent</th><?php endif; ?>
             <th>Quotation No</th>
+            <th>Invoice No</th>
             <th>Value</th>
             <th>Status</th>
             <th>Actions</th>
@@ -71,14 +72,25 @@
           <?php if (!Auth::isAgent()): ?>
           <td><?= e($d['agent_name']) ?></td>
           <?php endif; ?>
-          <td><?= e($d['product_service'] ?? '—') ?></td>
+          <?php $q = $quotations[(int)$d['id']] ?? null; ?>
+          <td>
+            <?= e($d['product_service'] ?? '—') ?>
+            <?php if ($q && $q['created_date']): ?>
+            <div class="small text-muted text-nowrap">quoted <?= e(date('d M Y', strtotime($q['created_date']))) ?></div>
+            <?php endif; ?>
+          </td>
+          <td><?= $q && $q['invoice_no'] !== '' ? e($q['invoice_no']) : '<span class="text-muted">—</span>' ?></td>
           <td><?= money($d['deal_value']) ?></td>
           <td><span class="badge bg-<?= statusBadge($d['status']) ?>"><?= e($d['status']) ?></span></td>
           <td>
             <div class="d-flex gap-1">
+              <?php if (Deal::lockedForUser($d)): ?>
+              <span class="text-muted px-2" title="<?= e($d['status']) ?> deals cannot be changed"><i class="bi bi-lock"></i></span>
+              <?php else: ?>
               <a href="<?= url('deals/edit/' . $d['id']) ?>" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-2">
                 <i class="bi bi-pencil"></i>
               </a>
+              <?php endif; ?>
 
               <?php if (Auth::can('Admin','Manager') && $d['status'] === 'Pending'): ?>
               <form method="POST" action="<?= url('deals/approve/' . $d['id']) ?>" class="d-inline">
@@ -109,7 +121,7 @@
         <?php endforeach; ?>
         <?php if (empty($deals)): ?>
         <tr>
-          <td colspan="8" class="text-center text-muted py-4">
+          <td colspan="<?= Auth::isAgent() ? 7 : 8 ?>"class="text-center text-muted py-4">
             <i class="bi bi-inbox fs-4 d-block mb-1"></i>No deals found.
           </td>
         </tr>

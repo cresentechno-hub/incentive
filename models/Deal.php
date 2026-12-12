@@ -4,6 +4,25 @@ class Deal extends BaseModel
 {
     protected static string $table = 'deals';
 
+    /** An Agent may not change a deal once it is Approved or Paid: its value decides their own fee. */
+    public static function lockedForUser(array $deal): bool
+    {
+        return Auth::isAgent() && in_array($deal['status'], ['Approved', 'Paid'], true);
+    }
+
+    /** Another deal that already carries this Quotation No (one quotation = one deal = one fee), or null. */
+    public static function withQuotation(string $quotationNo, int $exceptId = 0, array $statuses = ['Pending', 'Approved', 'Paid']): ?array
+    {
+        if ($quotationNo === '') {
+            return null;
+        }
+        $in = implode(',', array_fill(0, count($statuses), '?'));
+        return Database::fetch(
+            "SELECT id, status FROM deals WHERE product_service = ? AND id <> ? AND status IN ($in) ORDER BY id LIMIT 1",
+            [$quotationNo, $exceptId, ...$statuses]
+        );
+    }
+
     public static function getWithAgent(int $id): ?array
     {
         return Database::fetch(

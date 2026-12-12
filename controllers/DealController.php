@@ -20,15 +20,30 @@ class DealController
 
         $deals  = Deal::getAllWithAgents($filters);
         $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
+        $quotations = JobQuotation::forDeals($deals);   // invoice no etc. from the daily Job Order import
 
-        render('deals/index', compact('deals', 'filters', 'agents'));
+        render('deals/index', compact('deals', 'filters', 'agents', 'quotations'));
     }
 
     public function create(mixed $id = null): void
     {
         Auth::require();
         $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
-        render('deals/form', ['deal' => null, 'agents' => $agents]);
+
+        // "Log deal" on the Quotations page: start the form with that quotation filled in.
+        $deal = null;
+        $quotationId = Security::int($_GET['quotation'] ?? 0);
+        if ($quotationId > 0 && Auth::can('Admin', 'Manager') && JobQuotation::available()) {
+            $q = JobQuotation::find($quotationId);
+            if ($q) {
+                $deal = [
+                    'client_name'     => $q['client_name'],
+                    'product_service' => $q['quotation_no'],
+                    'deal_value'      => $q['quotation_value'],
+                ];
+            }
+        }
+        render('deals/form', ['deal' => $deal, 'agents' => $agents]);
     }
 
     public function store(mixed $id = null): void
@@ -36,7 +51,10 @@ class DealController
         Auth::require();
         Security::requireCsrf();
 
-        $errors = $this->validate($_POST);
+        $errors = array_merge(
+            $this->validate($_POST),
+            $this->quotationTaken(Security::sanitize($_POST['product_service'] ?? ''))
+        );
 
         if (!empty($errors)) {
             $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
@@ -94,7 +112,7 @@ class DealController
         if ($items) {
             $nos  = array_values(array_unique(array_column($items, 'quotation_no')));
             $in   = implode(',', array_fill(0, count($nos), '?'));
-            $rows = Database::fetchAll("SELECT product_service, COUNT(*) AS n FROM deals WHERE product_service IN ($in) GROUP BY product_service", $nos);
+            $rows = Database::fetchAll("SELECT product_service, COUNT(*) AS n FROM deals WHERE product_service IN ($in) AND status <> 'Rejected' GROUP BY product_service", $nos);
             $counts = [];
             foreach ($rows as $r) {
                 $counts[strtoupper((string)$r['product_service'])] = (int)$r['n'];
@@ -119,6 +137,7 @@ class DealController
             render('errors/403');
             return;
         }
+        $this->refuseIfLocked($deal);
 
         $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
         render('deals/form', compact('deal', 'agents'));
@@ -137,8 +156,13 @@ class DealController
             render('errors/403');
             return;
         }
+        $this->refuseIfLocked($deal);
 
         $errors = $this->validate($_POST);
+        $quotationNo = Security::sanitize($_POST['product_service'] ?? '');
+        if (strcasecmp($quotationNo, (string)$deal['product_service']) !== 0) {
+            $errors = array_merge($errors, $this->quotationTaken($quotationNo, (int)$id));
+        }
         if (!empty($errors)) {
             $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
             render('deals/form', ['deal' => array_merge($deal, $_POST), 'agents' => $agents, 'errors' => $errors]);
@@ -169,7 +193,11 @@ class DealController
         Security::requireCsrf();
 
         $deal = Deal::find((int)$id);
-        if ($deal && $deal['status'] === 'Pending') {
+        $twin = $deal ? Deal::withQuotation((string)$deal['product_service'], (int)$id, ['Approved', 'Paid']) : null;
+        if ($deal && $deal['status'] === 'Pending' && $twin) {
+            DuplicateAlert::blocked("approve deal #$id", (string)$deal['product_service'], (int)$twin['id']);
+            Session::flash('danger', sprintf('Not approved: quotation %s is already on deal #%d (%s). One quotation can be paid once only.', $deal['product_service'], $twin['id'], $twin['status']));
+        } elseif ($deal && $deal['status'] === 'Pending') {
             Deal::update((int)$id, [
                 'status'      => 'Approved',
                 'approved_by' => Auth::id(),
@@ -207,6 +235,26 @@ class DealController
             Session::flash('success', 'Deal deleted.');
         }
         redirect('deals');
+    }
+
+    private function refuseIfLocked(array $deal): void
+    {
+        if (Deal::lockedForUser($deal)) {
+            Session::flash('warning', 'This deal is ' . $deal['status'] . ' and can no longer be changed. Ask a Manager if something is wrong.');
+            redirect('deals');
+        }
+    }
+
+    /** @return string[] an error when another deal already has this quotation. Agents are not told whose it is. */
+    private function quotationTaken(string $quotationNo, int $exceptId = 0): array
+    {
+        $other = Deal::withQuotation($quotationNo, $exceptId);
+        if (!$other) {
+            return [];
+        }
+        DuplicateAlert::blocked($exceptId ? "change deal #$exceptId" : 'log a new deal', $quotationNo, (int)$other['id']);
+        $where = Auth::isAgent() ? 'another deal. Ask a Manager if that is wrong' : 'deal #' . $other['id'];
+        return ["Quotation No $quotationNo is already logged on $where."];
     }
 
     // ─── Validation ──────────────────────────────────────────

@@ -9,7 +9,7 @@
 <div class="card shadow-sm mb-4">
   <div class="card-body">
     <h5 class="fw-bold mb-3"><i class="bi bi-shield-check me-2 text-primary"></i>Role Overview</h5>
-    <p class="text-muted small">There are three roles in the system. Each role sees only the pages they need.</p>
+    <p class="text-muted small">There are three roles in the system. Each role sees only the pages they need. An Agent sees only their own deals and incentive fees; only Admin and Manager see everyone's. Changing a user's role or setting them Inactive takes effect immediately, even if they are signed in.</p>
     <div class="table-responsive">
       <table class="table table-bordered table-sm mb-0">
         <thead class="table-light">
@@ -51,7 +51,7 @@
           <?php
           $dealRows = [
               ['Client Name',   'The customer or company name for this deal.',                        'Acme Corp Sdn Bhd'],
-              ['Quotation No',  'Your internal quotation or reference number.',                       'QT-2026-0142'],
+              ['Quotation No',  'Your internal quotation or reference number. Each number can be on one deal only; a Rejected deal does not count. A repeat attempt is stopped and e-mailed to the administrator.',                       'QT-2026-0142'],
               ['Deal Value',    'Total value of the deal in RM (Malaysian Ringgit). Numbers only, no commas.',       '15000.00'],
               ['Notes',         'Optional remarks — delivery terms, special conditions, etc.',        'Customer requires delivery by Oct 31.'],
               ['Agent',         'Admin/Manager only — assign the deal to any active agent. Agents are automatically assigned to themselves.', 'Alice Sales'],
@@ -78,10 +78,27 @@
       <span class="badge bg-primary">Paid</span>
     </div>
     <ul class="small text-muted mb-0">
+      <li><strong>Locked for Agents</strong> &mdash; once a deal is Approved or Paid an Agent can no longer change it; ask an Admin or Manager.</li>
       <li><strong>Pending</strong> — newly created; awaiting Admin/Manager review.</li>
       <li><strong>Approved</strong> — confirmed; eligible for incentive calculation.</li>
       <li><strong>Rejected</strong> — excluded from calculations.</li>
       <li><strong>Paid</strong> — automatically set when its payout batch is completed.</li>
+    </ul>
+  </div>
+</div>
+
+<!-- ── Quotations from Job Order ─────────────────────────── -->
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h5 class="fw-bold mb-3"><i class="bi bi-receipt me-2 text-primary"></i>Quotations from the Job Order system</h5>
+    <p class="text-muted small">
+      Once a day the system copies each quotation's number, client, invoice number, created date and value from the
+      Job Order system. Nothing is ever written back to it.
+    </p>
+    <ul class="small text-muted mb-0">
+      <li>A deal is linked automatically when its <strong>Quotation No</strong> matches. The <strong>Deals</strong> list then shows the invoice number and quotation date.</li>
+      <li>An invoice number appears the day after it is added in the Job Order system.</li>
+      <li><strong>Admin / Manager:</strong> the <strong>Quotations</strong> page lists everything imported. Choose <em>No deal yet</em> to see what has not been logged, click <em>Log deal</em> to start one, or <em>Update now</em> to copy the latest list without waiting.</li>
     </ul>
   </div>
 </div>
@@ -202,8 +219,8 @@
     <ol class="small mb-3">
       <li>Go to <strong>Payouts → New Batch</strong>.</li>
       <li>Select the period. Periods with pending incentives are highlighted.</li>
-      <li>Click <strong>Create Batch</strong> — all pending incentives for that period move to <em>approved</em> status and are locked into the batch.</li>
-      <li>Review the batch. Use <strong>Export CSV</strong> to download the payout sheet.</li>
+      <li>Click <strong>Create Batch</strong> — every incentive for that period not yet in a batch (pending, or approved on the Ledger) is locked into it as <em>approved</em>.</li>
+      <li>Review the batch. Use <strong>Export CSV</strong> to download the payout sheet, with each agent's IC, bank and account number. It holds only this batch's entries.</li>
       <li>Once payment is confirmed, click <strong>Complete</strong> — all incentives move to <em>paid</em> and the linked deals are marked <em>Paid</em>.</li>
       <li>To undo before completing, click <strong>Cancel</strong> — incentives return to <em>pending</em>.</li>
     </ol>
@@ -236,6 +253,10 @@
           <?php
           $agentRows = [
               ['Name',     'Full name of the agent.',                           'Alice Sales'],
+              ['IC No',      'Optional. IC or passport number.',                  '900101-14-5678'],
+              ['Contact No', 'Optional. Also shown in the user list.',            '012-345 6789'],
+              ['Address',    'Optional. Home or mailing address.',                '12, Jalan Contoh, 43000 Kajang'],
+              ['Bank / Account No', 'Optional, but needed for payment: shown on the payout batch and in its CSV.', 'Maybank 1140 1234 5678'],
               ['Email',    'Contact email. Can also be used to sign in.',       'alice@company.com'],
               ['Username', 'Optional. Lets the user sign in with a short name instead of the email. 3-50 letters, numbers, dot, dash or underscore; must be unique.', 'alice.sales'],
               ['Role',     'Agent, Manager, or Admin.',                         'Agent'],

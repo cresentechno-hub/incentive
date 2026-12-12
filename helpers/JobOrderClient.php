@@ -56,6 +56,34 @@ class JobOrderClient
         return $res['items'][0] ?? null;
     }
 
+    /**
+     * One page of a company's whole list, for the daily import.
+     * invoice_no / created_date are null when the Job Order system is too old to send them.
+     *
+     * @return array{total: int, items: array<int, array<string, mixed>>}
+     * @throws RuntimeException with a short, key-free message
+     */
+    public static function page(array $source, int $offset, int $limit = 200): array
+    {
+        $data = self::call($source, ['limit' => $limit, 'offset' => $offset]);
+        if (!isset($data['total']) || !is_array($data['quotations'] ?? null)) {
+            throw new RuntimeException('the answer was not understood');
+        }
+        $items = [];
+        foreach ($data['quotations'] as $row) {
+            $items[] = [
+                'quotation_no'    => (string) ($row['quotation_no'] ?? ''),
+                'customer_name'   => (string) ($row['customer_name'] ?? ''),
+                'subject'         => (string) ($row['subject'] ?? ''),
+                'quotation_value' => (float) ($row['quotation_value'] ?? 0),
+                'stage_name'      => (string) ($row['stage_name'] ?? ''),
+                'invoice_no'      => isset($row['invoice_no']) ? (string) $row['invoice_no'] : null,
+                'created_date'    => isset($row['created_date']) ? (string) $row['created_date'] : null,
+            ];
+        }
+        return ['total' => (int) $data['total'], 'items' => $items];
+    }
+
     /** @return array{items: array<int, array<string, mixed>>, errors: string[]} */
     private static function fetchAll(array $query, ?array $sources): array
     {

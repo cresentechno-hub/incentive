@@ -28,5 +28,11 @@ defined('BASE_PATH') || define('BASE_PATH', dirname(__FILE__));
 //   define('JOBORDER_SOURCES', [ ['name' => 'CST-Tom', 'url' => 'https://cstjo.example.com', 'key' => '...'] ]);
 defined('JOBORDER_SOURCES') || define('JOBORDER_SOURCES', []);
 
+// E-mail alerts about duplicate quotation numbers. Set ALERT_EMAIL to '' to switch them off.
+defined('ALERT_EMAIL')  || define('ALERT_EMAIL', 'andyyoon@cresentech.com.my');
+defined('MAIL_FROM')    || define('MAIL_FROM', 'no-reply@' . (parse_url(APP_URL, PHP_URL_HOST) ?: 'localhost'));
+defined('MAIL_DRIVER')  || define('MAIL_DRIVER', APP_ENV === 'production' ? 'mail' : 'log'); // 'log' = storage/mail.log, nothing sent
+defined('STORAGE_PATH') || define('STORAGE_PATH', BASE_PATH . '/storage');
+
 defined('SESSION_NAME')     || define('SESSION_NAME',     'incentive_sess');
 defined('SESSION_LIFETIME') || define('SESSION_LIFETIME', 3600 * 8); // 8 hours

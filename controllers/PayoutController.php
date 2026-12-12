@@ -14,7 +14,7 @@ class PayoutController
         Auth::require('Admin', 'Manager');
         $periods = Database::fetchAll(
             "SELECT DISTINCT payout_period FROM agent_incentives
-             WHERE status = 'pending'
+             WHERE status IN ('pending','approved') AND payout_batch_id IS NULL
              ORDER BY payout_period DESC"
         );
         render('payouts/create', compact('periods'));
@@ -64,8 +64,8 @@ class PayoutController
         $batch  = PayoutBatch::getWithDetails((int)$id);
         if (!$batch) { redirect('payouts'); }
 
-        $summary = AgentIncentive::getPeriodAgentSummary($batch['payout_period']);
-        $ledger  = AgentIncentive::getLedger(['period' => $batch['payout_period']]);
+        $summary = AgentIncentive::getBatchAgentSummary((int)$batch['id']);
+        $ledger  = AgentIncentive::getLedger(['batch_id' => (int)$batch['id']]);
 
         render('payouts/view', compact('batch', 'summary', 'ledger'));
     }
@@ -128,18 +128,25 @@ class PayoutController
         $batch = PayoutBatch::getWithDetails((int)$id);
         if (!$batch) { redirect('payouts'); }
 
-        $rows = AgentIncentive::getLedger(['period' => $batch['payout_period']]);
+        // This batch's own entries only, so nothing rejected or already paid in another batch gets onto the sheet
+        $rows = AgentIncentive::getLedger(['batch_id' => (int)$batch['id']]);
 
         header('Content-Type: text/csv; charset=UTF-8');
-        header('Content-Disposition: attachment; filename="payout_' . $batch['payout_period'] . '.csv"');
+        header('Content-Disposition: attachment; filename="payout_' . $batch['payout_period'] . '_batch' . (int)$batch['id'] . '.csv"');
         header('Cache-Control: no-cache, no-store, must-revalidate');
 
         $out = fopen('php://output', 'w');
-        fputcsv($out, ['Agent', 'Client', 'Deal Value', 'Rule', 'Rule Type', 'Earned', 'Status', 'Period']);
+        fputcsv($out, ['Agent', 'IC No', 'Bank', 'Account No', 'Client', 'Deal Value', 'Rule', 'Rule Type', 'Earned', 'Status', 'Period'], ',', '"', '');
+
+        // ="..." stops Excel dropping leading zeros or rounding long numbers
+        $asText = static fn (?string $v): string => (string)$v === '' ? '' : '="' . str_replace('"', '', $v) . '"';
 
         foreach ($rows as $row) {
             fputcsv($out, [
                 $row['agent_name'],
+                $asText($row['ic_no']),
+                $row['bank_name'] ?? '',
+                $asText($row['bank_account_no']),
                 $row['client_name'] ?? 'N/A',
                 $row['deal_value']  ?? 0,
                 $row['rule_name'],
@@ -147,7 +154,7 @@ class PayoutController
                 $row['earned_amount'],
                 $row['status'],
                 $row['payout_period'],
-            ]);
+            ], ',', '"', '');
         }
         fclose($out);
         exit;

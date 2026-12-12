@@ -24,6 +24,11 @@ CREATE TABLE IF NOT EXISTS `users` (
     `name`          VARCHAR(100) NOT NULL,
     `email`         VARCHAR(150) NOT NULL UNIQUE,
     `username`      VARCHAR(50) DEFAULT NULL UNIQUE,
+    `ic_no`           VARCHAR(20)  DEFAULT NULL COMMENT 'IC or passport no',
+    `contact_no`      VARCHAR(20)  DEFAULT NULL,
+    `address`         VARCHAR(500) DEFAULT NULL,
+    `bank_name`       VARCHAR(100) DEFAULT NULL,
+    `bank_account_no` VARCHAR(30)  DEFAULT NULL,
     `password_hash` VARCHAR(255) NOT NULL,
     `status`        ENUM('active','inactive') DEFAULT 'active',
     `created_at`    TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -67,6 +72,25 @@ CREATE TABLE IF NOT EXISTS `deals` (
     INDEX `idx_status`       (`status`),
     INDEX `idx_closing_date` (`closing_date`),
     INDEX `idx_period`       (`agent_id`, `closing_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- ── Quotations copied daily from the Job Order system (see migrations/001) ──
+CREATE TABLE IF NOT EXISTS `job_quotations` (
+    `id`              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+    `company`         VARCHAR(50)  NOT NULL COMMENT 'the name given in JOBORDER_SOURCES',
+    `quotation_no`    VARCHAR(50)  NOT NULL,
+    `client_name`     VARCHAR(150) NOT NULL,
+    `subject`         VARCHAR(255) NOT NULL DEFAULT '',
+    `invoice_no`      VARCHAR(255) NOT NULL DEFAULT '' COMMENT 'comma separated; empty until invoiced',
+    `quotation_value` DECIMAL(15,2) NOT NULL DEFAULT 0.00,
+    `created_date`    DATE DEFAULT NULL COMMENT 'job order created date',
+    `stage_name`      VARCHAR(100) NOT NULL DEFAULT '',
+    `first_seen_at`   DATETIME NOT NULL,
+    `synced_at`       DATETIME NOT NULL,
+    `removed_at`      DATETIME DEFAULT NULL COMMENT 'no longer listed by the Job Order system (deleted there)',
+    UNIQUE KEY `uq_company_quotation` (`company`, `quotation_no`),
+    INDEX `idx_quotation_no` (`quotation_no`),
+    INDEX `idx_created_date` (`created_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- ── Incentive Rules ──────────────────────────────────────────
