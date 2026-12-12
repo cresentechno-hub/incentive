@@ -138,7 +138,7 @@ $form = $page('deals/create', static fn () => (new DealController())->create());
 ok(str_contains($form, 'value="' . MARK . '-2"') && str_contains($form, 'value="' . MARK . ' Beta Sdn Bhd"') && str_contains($form, 'value="999.00"') && str_contains($form, '/deals/store'), '"Log deal" opens a new deal with the quotation filled in');
 $_SESSION['user_role'] = 'Agent';
 $form = $page('deals/create', static fn () => (new DealController())->create());
-ok(!str_contains($form, 'value="' . MARK . '-2"'), 'an agent cannot pull a quotation in by its id');
+ok(str_contains($form, 'value="' . MARK . '-2"'), 'an agent can start a deal from a quotation that is open to them');
 unset($_GET['quotation']);
 
 if ($keep) {

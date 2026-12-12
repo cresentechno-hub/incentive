@@ -7,7 +7,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
 
 <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
   <h4 class="fw-bold mb-0">Quotations <span class="text-muted fs-6">from the Job Order system</span></h4>
-  <?php if ($ready && $configured): ?>
+  <?php if ($ready && $configured && Auth::can('Admin', 'Manager')): ?>
   <form method="POST" action="<?= url('quotations/sync') ?>">
     <?= Security::csrfField() ?>
     <button class="btn btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i> Update now</button>
@@ -29,7 +29,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
   <?php $old = strtotime($s['last_sync']) < time() - 2 * 86400; ?>
   <span class="me-3 <?= $old ? 'text-danger' : '' ?>">
     <strong><?= e($s['company']) ?></strong> <?= e(date('d M Y H:i', strtotime($s['last_sync']))) ?>
-    (<?= (int) $s['n'] ?>)<?= $old ? ' - more than 2 days ago, check the daily job' : '' ?>
+    (<?= (int) $s['n'] ?>)<?= $old && Auth::can('Admin', 'Manager') ? ' - more than 2 days ago, check the daily job' : '' ?>
   </span>
   <?php endforeach; ?>
 </p>
@@ -102,8 +102,10 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
               <span class="badge bg-<?= statusBadge($d['status']) ?>"><?= e($d['status']) ?></span>
             </div>
             <?php endforeach; ?>
-            <?php if (!array_filter($q['deals'], static fn ($d) => $d['status'] !== 'Rejected')): ?>
+            <?php if (!$q['taken']): ?>
             <a class="btn btn-sm btn-outline-primary py-0" href="<?= url('deals/create') ?>?quotation=<?= (int) $q['id'] ?>">Log deal</a>
+            <?php elseif (!array_filter($q['deals'], static fn ($d) => $d['status'] !== 'Rejected')): ?>
+            <span class="badge bg-secondary">Already logged</span>
             <?php endif; ?>
           </td>
         </tr>

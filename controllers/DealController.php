@@ -33,7 +33,7 @@ class DealController
         // "Log deal" on the Quotations page: start the form with that quotation filled in.
         $deal = null;
         $quotationId = Security::int($_GET['quotation'] ?? 0);
-        if ($quotationId > 0 && Auth::can('Admin', 'Manager') && JobQuotation::available()) {
+        if ($quotationId > 0 && JobQuotation::available()) {
             $q = JobQuotation::find($quotationId);
             if ($q && QuotationAccess::canSee($q['company'])) {
                 $deal = [
@@ -96,19 +96,27 @@ class DealController
         header('Cache-Control: no-store');
 
         $q = trim((string)($_GET['q'] ?? ''));
-        if (!JobOrderClient::isConfigured()) {
+        $live = JobOrderClient::isConfigured();
+        if (!$live && !JobQuotation::available()) {
             echo json_encode(['configured' => false, 'items' => [], 'errors' => []]);
             return;
         }
-        if (mb_strlen($q) < 2) {
-            echo json_encode(['configured' => true, 'items' => [], 'errors' => []]);
-            return;
-        }
 
-        // only the companies this person's teams may see are asked at all
-        $sources = array_values(array_filter(JobOrderClient::sources(), static fn (array $s): bool => QuotationAccess::canSee($s['name'])));
-        $res   = JobOrderClient::search($q, 12, $sources);
-        $items = $res['items'];
+        // Nothing (or one letter) typed: the dropdown list, from the imported copy.
+        // Two letters or more: ask the Job Order system, so today's quotations are found too.
+        $errors = [];
+        if (mb_strlen($q) < 2 || !$live) {
+            $items = JobQuotation::choices($q);
+        } else {
+            // only the companies this person's teams may see are asked at all
+            $sources = array_values(array_filter(JobOrderClient::sources(), static fn (array $s): bool => QuotationAccess::canSee($s['name'])));
+            $res    = JobOrderClient::search($q, 12, $sources);
+            $items  = $res['items'];
+            $errors = $res['errors'];
+            if (!$items && $errors) {
+                $items = JobQuotation::choices($q);      // system unreachable: use the imported copy
+            }
+        }
 
         // How many deals already carry each quotation no (so nobody logs the same quotation twice by accident).
         if ($items) {
@@ -125,7 +133,7 @@ class DealController
             unset($it);
         }
 
-        echo json_encode(['configured' => true, 'items' => $items, 'errors' => $res['errors']]);
+        echo json_encode(['configured' => true, 'items' => $items, 'errors' => $errors]);
     }
 
     public function edit(mixed $id = null): void

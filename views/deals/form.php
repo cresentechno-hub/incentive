@@ -49,17 +49,22 @@
                placeholder="e.g. Acme Corporation">
       </div>
 
-      <?php $lookup = JobOrderClient::isConfigured(); ?>
+      <?php $lookup = JobOrderClient::isConfigured() || JobQuotation::available(); ?>
       <div class="mb-3 position-relative">
         <label class="form-label fw-medium">Quotation No</label>
+        <?php if ($lookup): ?><div class="input-group"><?php endif; ?>
         <input type="text" name="product_service" id="quotation_no" class="form-control"
                value="<?= e($deal['product_service'] ?? '') ?>" maxlength="100"
                <?= $lookup ? 'autocomplete="off"' : '' ?>
-               placeholder="<?= $lookup ? 'Type to search the Job Order system, e.g. Q24190' : 'e.g. Enterprise License' ?>">
+               placeholder="<?= $lookup ? 'Choose from the list, or type to search' : 'e.g. Enterprise License' ?>">
+        <?php if ($lookup): ?>
+        <button type="button" class="btn btn-outline-secondary dropdown-toggle" id="quotation_toggle" aria-label="Show quotations"></button>
+        </div>
+        <?php endif; ?>
         <?php if ($lookup): ?>
         <div id="quotation_results" class="list-group position-absolute w-100 shadow" style="z-index:1050; display:none; max-height:280px; overflow:auto;"></div>
         <div id="quotation_hint" class="form-text">
-          Pick a quotation from the Job Order system and the client name and quotation value are filled in
+          Click to choose a quotation, or type to search: the client name and quotation value are filled in
           (you can still change them). You can also type a number by hand.
         </div>
         <?php endif; ?>
@@ -130,7 +135,13 @@
     }
     hint.className = 'form-text';
     hint.textContent = baseHint;
-    if (!data.items.length) { close(); return; }
+    if (!data.items.length) {
+      close();
+      hint.textContent = input.value.trim() === ''
+        ? 'No quotations to choose from. New ones appear after the daily import (or "Update now" on the Quotations page).'
+        : 'No quotation matches. You can still type the number by hand.';
+      return;
+    }
     data.items.forEach(function (it) {
       var b = document.createElement('button');
       b.type = 'button';
@@ -164,19 +175,24 @@
     box.style.display = 'block';
   }
 
-  input.addEventListener('input', function () {
+  function load(q, delay) {
     clearTimeout(timer);
-    var q = input.value.trim();
-    if (q.length < 2) { close(); return; }
     var mine = ++seq;
     timer = setTimeout(function () {
       fetch(endpoint + '?q=' + encodeURIComponent(q), { credentials: 'same-origin', headers: { 'Accept': 'application/json' } })
         .then(function (r) { return r.json(); })
         .then(function (data) { if (mine === seq && data && data.items) { render(data); } })
         .catch(function () { /* not signed in / offline: typing still works */ });
-    }, 300);
+    }, delay);
+  }
+  var toggle = document.getElementById('quotation_toggle');
+
+  input.addEventListener('input', function () { load(input.value.trim(), 300); });
+  input.addEventListener('click', function () { if (input.value.trim() === '') { load('', 0); } });
+  toggle.addEventListener('click', function () {
+    if (box.style.display === 'block') { close(); } else { load('', 0); }
   });
-  document.addEventListener('click', function (e) { if (e.target !== input && !box.contains(e.target)) { close(); } });
+  document.addEventListener('click', function (e) { if (e.target !== input && e.target !== toggle && !box.contains(e.target)) { close(); } });
   input.addEventListener('keydown', function (e) { if (e.key === 'Escape') { close(); } });
 })();
 </script>

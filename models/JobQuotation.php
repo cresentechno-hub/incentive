@@ -102,7 +102,7 @@ class JobQuotation extends BaseModel
         if ($rows) {
             $ids = implode(',', array_map(static fn (array $r): int => (int) $r['id'], $rows));
             $linked = Database::fetchAll(
-                'SELECT q.id AS quotation_id, d.id, d.status, u.name AS agent_name
+                'SELECT q.id AS quotation_id, d.id, d.status, d.agent_id, u.name AS agent_name
                  FROM job_quotations q
                  JOIN deals d ON ' . self::LINK . "
                  JOIN users u ON u.id = d.agent_id
@@ -118,6 +118,48 @@ class JobQuotation extends BaseModel
         unset($r);
 
         return ['rows' => $rows, 'total' => $total, 'page' => $page, 'pages' => $pages];
+    }
+
+    /**
+     * Imported quotations for the dropdown on the deal form, newest first, in the same shape as the live search.
+     * Nothing typed: only those not on a deal yet. Typed: any match (the form warns about logged ones).
+     * No join with deals, so it works whatever collation the two tables have.
+     */
+    public static function choices(string $q, int $limit = 50): array
+    {
+        if (!self::available()) {
+            return [];
+        }
+        $where = ['removed_at IS NULL'];
+        $params = [];
+        $exclude = static function (string $column, array $values) use (&$where, &$params): void {
+            if ($values) {
+                $where[] = "$column NOT IN (" . implode(',', array_fill(0, count($values), '?')) . ')';
+                array_push($params, ...array_values($values));
+            }
+        };
+        $exclude('company', QuotationAccess::hidden());
+        if ($q === '') {
+            $exclude('quotation_no', array_column(Database::fetchAll(
+                "SELECT DISTINCT product_service FROM deals WHERE product_service <> '' AND status <> 'Rejected'"
+            ), 'product_service'));
+        } else {
+            $where[] = '(quotation_no LIKE ? OR client_name LIKE ? OR subject LIKE ?)';
+            $like = '%' . addcslashes($q, '\\%_') . '%';
+            array_push($params, $like, $like, $like);
+        }
+        $rows = Database::fetchAll(
+            'SELECT * FROM job_quotations WHERE ' . implode(' AND ', $where) . ' ORDER BY created_date DESC, id DESC LIMIT ' . $limit,
+            $params
+        );
+        return array_map(static fn (array $r): array => [
+            'quotation_no'    => $r['quotation_no'],
+            'customer_name'   => $r['client_name'],
+            'subject'         => $r['subject'],
+            'quotation_value' => (float) $r['quotation_value'],
+            'stage_name'      => $r['stage_name'],
+            'company'         => $r['company'],
+        ], $rows);
     }
 
     /** @return array<int, array{company: string, last_sync: string, n: int}> */

@@ -103,7 +103,7 @@ echo "== Agent: own pages show own data only ==\n";
 foreach ([
     'dashboard' => '111.11', "dashboard?period=$period" => '111.11', 'deals' => 'ZZA-CLIENT', "deals?agent_id=$bob" => 'ZZA-CLIENT',
     'deals?search=Bob' => null, 'incentives/ledger' => '111.11', "incentives/ledger?agent_id=$bob" => '111.11',
-    "incentives/ledger?agent_id=$bob&period=$period&status=pending" => '111.11', 'deals/create' => null, 'help' => null,
+    "incentives/ledger?agent_id=$bob&period=$period&status=pending" => '111.11', 'deals/create' => null, 'help' => null, 'quotations' => null, 'quotations' => null,
 ] as $path => $own) {
     [$c, $body] = $request($as($annie), $path);
     ok($c === 200 && !$seesBob($body) && ($own === null || str_contains($body, $own)), "/$path", "$c " . implode(',', $seesBob($body)));
@@ -112,7 +112,7 @@ foreach ([
 echo "\n== Agent: everything of others is refused ==\n";
 $before = $server->query('SELECT * FROM deals ORDER BY id')->fetchAll(PDO::FETCH_ASSOC);
 $gets = ['agents', "agents/view/$bob", "agents/view/$annie", "agents/edit/$bob", 'agents/create', 'incentives', 'incentives/rules', 'incentives/createRule', "incentives/editRule/$rule", 'incentives/calculate',
-    'payouts', 'payouts/create', "payouts/view/$batch", "payouts/export/$batch", 'quotations', "deals/edit/$dealB"];
+    'payouts', 'payouts/create', "payouts/view/$batch", "payouts/export/$batch", "deals/edit/$dealB"];
 foreach ($gets as $path) {
     [$c, $body] = $request($as($annie), $path);
     ok($c === 403 && !$seesBob($body), "/$path", "$c " . implode(',', $seesBob($body)));
@@ -317,6 +317,42 @@ $server->exec('RENAME TABLE team_companies TO team_companies_off');
 $codes = [$request($as($manager), 'quotations')[0], $request($as($adminId), 'teams')[0], $request($as($adminId), "teams/edit/$tomId")[0], $request($as($bob), 'deals')[0]];
 ok(!array_filter($codes, static fn ($c) => $c !== 200), 'files uploaded before update 005 do not break the site', implode(',', $codes));
 $server->exec('RENAME TABLE team_companies_off TO team_companies');
+
+echo "\n== Quotation dropdown on the deal form ==\n";
+$pick = static function (int $who, string $q = '') use ($request, $as): array {
+    [, $body] = $request($as($who), 'deals/quotations?q=' . $q);
+    $data = json_decode($body, true);
+    $nos = array_column($data['items'] ?? [], 'quotation_no');
+    sort($nos);
+    return $nos;
+};
+$mkQ('CST-Tom', 'QT-TOM-2');
+$mkQ('CST-Chong', 'QT-CHG-2');
+$server->exec("DELETE FROM user_teams WHERE user_id=$annie");
+$server->exec("INSERT INTO user_teams (user_id, team_id) VALUES ($annie, $tomId)");
+ok($pick($annie) === ['QT-AMA-1', 'QT-TOM-2'], 'clicking the box lists the free quotations of the Agent\'s teams (no typing)', implode(',', $pick($annie)));
+ok($pick($manager) === ['QT-AMA-1', 'QT-CHG-1', 'QT-CHG-2', 'QT-TOM-2'], 'a Manager is offered every company\'s free quotations', implode(',', $pick($manager)));
+ok($pick($annie, 'CHG') === [] && $pick($annie, 'T') !== [], 'typing does not reveal another team\'s quotation');
+[, $body] = $request($as($annie), 'deals/create');
+ok(str_contains($body, 'id="quotation_toggle"'), 'the deal form has the dropdown even before any live connection is set up');
+
+echo "\n== Agent: the Quotations page ==\n";
+$qTaken = $mkQ('CST-Tom', 'QT-TOM-3');
+$qMine = $mkQ('CST-Tom', 'QT-TOM-4');
+$add('deals', ['agent_id' => $bob, 'client_name' => 'ZZB-SECRET', 'product_service' => 'QT-TOM-3', 'deal_value' => 1, 'closing_date' => $today, 'status' => 'Pending']);
+$mine = $add('deals', ['agent_id' => $annie, 'client_name' => 'ZZA-MINE', 'product_service' => 'QT-TOM-4', 'deal_value' => 1, 'closing_date' => $today, 'status' => 'Pending']);
+[$c, $body] = $request($as($annie), 'quotations');
+ok($c === 200 && str_contains($body, 'QT-TOM-2') && str_contains($body, 'QT-AMA-1') && !str_contains($body, 'QT-CHG'), 'an Agent sees the quotations of their team and the open ones', (string) $c);
+ok(str_contains($body, 'Already logged') && !str_contains($body, 'Agent Bob') && !str_contains($body, 'ZZB-SECRET') && !preg_match("/quotation=$qTaken\"/", $body), 'a taken one says "Already logged" without saying whose');
+ok(str_contains($body, "deals/edit/$mine\"") && !preg_match("/quotation=$qMine\"/", $body), 'their own deal is still linked');
+ok(str_contains($body, 'deals/create?quotation=') && !str_contains($body, 'quotations/sync') && preg_match('#href="[^"]*/quotations"#', $body) === 1, 'with "Log deal", the menu link, and no "Update now"');
+$free = (int) $value("SELECT id FROM job_quotations WHERE quotation_no='QT-TOM-2'");
+[, $body] = $request($as($annie), "deals/create?quotation=$free");
+ok(str_contains($body, 'value="QT-TOM-2"') && str_contains($body, 'value="Client QT-TOM-2"'), '"Log deal" opens the form filled in');
+[, $body] = $request($as($annie), 'quotations?company=CST-Chong');
+ok(!str_contains($body, 'QT-CHG'), 'choosing the other team\'s company by address shows nothing');
+[, $body] = $request($as($manager), 'quotations');
+ok(str_contains($body, 'Agent Bob') && str_contains($body, 'QT-CHG-1'), 'a Manager still sees who logged it, and every company');
 
 echo "\n== Signed out ==\n";
 foreach (['dashboard', 'deals', 'incentives/ledger', "agents/view/$bob", "payouts/export/$batch", 'quotations', 'deals/quotations?q=ZZ'] as $path) {

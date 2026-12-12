@@ -29,7 +29,7 @@
           <tr>
             <td><span class="badge bg-info text-dark">Agent</span></td>
             <td>Submit their own deals and view their own earnings ledger. Cannot see other agents' data.</td>
-            <td>Dashboard (personal), Deals (own), Ledger (own), Help</td>
+            <td>Dashboard (personal), Deals (own), Quotations (own teams), Ledger (own), Help</td>
           </tr>
         </tbody>
       </table>
@@ -98,7 +98,8 @@
     <ul class="small text-muted mb-0">
       <li>A deal is linked automatically when its <strong>Quotation No</strong> matches. The <strong>Deals</strong> list then shows the invoice number and quotation date.</li>
       <li>An invoice number appears the day after it is added in the Job Order system.</li>
-      <li><strong>Admin / Manager:</strong> the <strong>Quotations</strong> page lists everything imported. Choose <em>No deal yet</em> to see what has not been logged, click <em>Log deal</em> to start one, or <em>Update now</em> to copy the latest list without waiting.</li>
+      <li>The <strong>Quotations</strong> page lists what was imported. Choose <em>No deal yet</em> to see what is free, then click <em>Log deal</em>: the client name, quotation number and value are filled in. Agents see their teams' companies (and those open to all); a quotation someone else has logged shows only <em>Already logged</em>.</li>
+      <li><strong>Admin / Manager:</strong> <em>Update now</em> copies the latest list without waiting.</li>
     </ul>
   </div>
 </div>
