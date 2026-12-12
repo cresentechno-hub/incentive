@@ -178,6 +178,10 @@
        href="<?= url('agents') ?>">
       <i class="bi bi-people"></i> Agents
     </a>
+    <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/teams') ? 'active' : '' ?>"
+       href="<?= url('teams') ?>">
+      <i class="bi bi-diagram-3"></i> Teams
+    </a>
     <?php endif; ?>
 
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/deals') ? 'active' : '' ?>"

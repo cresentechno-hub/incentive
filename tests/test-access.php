@@ -204,6 +204,38 @@ foreach (["agents/updateAgent/$bob", "deals/delete/$dealB", "payouts/complete/$b
     ok($c === 403, "Admin only: POST /$path", (string) $c);
 }
 
+echo "\n== Teams: only Admin can add or edit ==\n";
+$adminId = (int) $value("SELECT id FROM users WHERE username='demoadmin'");
+$teamCount = static fn () => (int) $value('SELECT COUNT(*) FROM teams');
+$request($as($adminId), 'teams/store', ['name' => 'Tom']);
+$request($as($adminId), 'teams/store', ['name' => 'Chong', 'manager_id' => (string) $manager]);
+$tomId = (int) $value("SELECT id FROM teams WHERE name='Tom'");
+ok($teamCount() === 2 && $tomId > 0 && (int) $value("SELECT manager_id FROM teams WHERE name='Chong'") === $manager, 'Admin adds teams, with or without a manager');
+[, $body] = $request($as($adminId), 'teams/store', ['name' => 'tom']);
+ok($teamCount() === 2 && str_contains($body, 'already a team with that name'), 'the same name cannot be added twice');
+[, $body] = $request($as($adminId), 'teams/store', ['name' => 'Third', 'manager_id' => (string) $bob]);
+ok($teamCount() === 2 && str_contains($body, 'active Admin or Manager'), 'an agent cannot be named team manager');
+$request($as($adminId), "teams/update/$tomId", ['name' => 'Tom Team']);
+ok($value("SELECT name FROM teams WHERE id=$tomId") === 'Tom Team', 'Admin renames a team');
+[$c, $body] = $request($as($manager), 'teams');
+ok($c === 200 && str_contains($body, 'Tom Team') && !str_contains($body, 'teams/create') && !str_contains($body, "teams/edit/$tomId"), 'a Manager sees the teams without add or edit buttons', (string) $c);
+foreach ([$manager => 'Manager', $annie => 'Agent'] as $who => $label) {
+    $codes = [
+        $request($as($who), 'teams/create')[0], $request($as($who), "teams/edit/$tomId")[0],
+        $request($as($who), 'teams/store', ['name' => 'Sneaky'])[0], $request($as($who), "teams/update/$tomId", ['name' => 'Sneaky'])[0],
+        $request($as($who), "teams/delete/$tomId", [])[0],
+    ];
+    ok($codes === [403, 403, 403, 403, 403] && $teamCount() === 2 && $value("SELECT name FROM teams WHERE id=$tomId") === 'Tom Team', "$label cannot add, edit or delete a team", implode(',', $codes));
+}
+[$c] = $request($as($annie), 'teams');
+ok($c === 403, 'an Agent cannot open Teams', (string) $c);
+$server->exec("UPDATE users SET team_id=$tomId WHERE id=$annie");
+$request($as($adminId), "teams/delete/$tomId", []);
+ok($teamCount() === 2, 'a team with members is not deleted');
+$server->exec("UPDATE users SET team_id=NULL WHERE id=$annie");
+$request($as($adminId), "teams/delete/$tomId", []);
+ok($teamCount() === 1, 'an empty one can be deleted by Admin');
+
 echo "\n== Signed out ==\n";
 foreach (['dashboard', 'deals', 'incentives/ledger', "agents/view/$bob", "payouts/export/$batch", 'quotations', 'deals/quotations?q=ZZ'] as $path) {
     [$c, $body] = $request([], $path);

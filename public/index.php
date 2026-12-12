@@ -32,6 +32,7 @@ $map = [
     'agents'     => 'AgentController',
     'payouts'    => 'PayoutController',
     'quotations' => 'QuotationController',
+    'teams'      => 'TeamController',
     'help'       => 'HelpController',
 ];
 

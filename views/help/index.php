@@ -19,12 +19,12 @@
           <tr>
             <td><span class="badge bg-danger">Admin</span></td>
             <td>Full access — create/edit/delete agents, deals, rules, batches, and view all audit logs.</td>
-            <td>Dashboard, Agents, Deals, Rules, Calculate, Ledger, Payouts, Help</td>
+            <td>Dashboard, Agents, Teams, Deals, Quotations, Rules, Calculate, Ledger, Payouts, Help</td>
           </tr>
           <tr>
             <td><span class="badge bg-warning text-dark">Manager</span></td>
             <td>Approve or reject deals, run calculations, create payout batches. Cannot delete agents or rules.</td>
-            <td>Dashboard, Agents (view), Deals, Rules, Calculate, Ledger, Payouts, Help</td>
+            <td>Dashboard, Agents (view), Teams (view), Deals, Quotations, Rules, Calculate, Ledger, Payouts, Help</td>
           </tr>
           <tr>
             <td><span class="badge bg-info text-dark">Agent</span></td>
@@ -236,6 +236,18 @@
         </tbody>
       </table>
     </div>
+  </div>
+</div>
+
+<!-- Teams -->
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h5 class="fw-bold mb-3"><i class="bi bi-diagram-3 me-2 text-primary"></i>Teams <span class="badge bg-secondary ms-1" style="font-size:.7rem">Admin / Manager</span></h5>
+    <ul class="small text-muted mb-0">
+      <li>The <strong>Teams</strong> page lists each team, its manager and members. Only <strong>Admin</strong> can add or edit a team; a Manager can look.</li>
+      <li>To put someone in a team, go to <strong>Agents</strong>, edit the user and choose the <strong>Team</strong>.</li>
+      <li>A team with members cannot be deleted. A team is a label only: it does not change fees, payouts or who can see what.</li>
+    </ul>
   </div>
 </div>
 
