@@ -19,3 +19,13 @@ CREATE TABLE IF NOT EXISTS `job_quotations` (
     INDEX `idx_quotation_no` (`quotation_no`),
     INDEX `idx_created_date` (`created_date`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- The quotation number is compared with deals.product_service, so both must use the same collation. A live database
+-- can differ from the server's default, which gives "Illegal mix of collations" (500 on the Quotations page).
+-- This copies the collation of the deals table. Safe to run again.
+SET @deal_collation := (SELECT COLLATION_NAME FROM information_schema.COLUMNS
+    WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'deals' AND COLUMN_NAME = 'product_service');
+SET @fix := CONCAT('ALTER TABLE `job_quotations` CONVERT TO CHARACTER SET utf8mb4 COLLATE ', @deal_collation);
+PREPARE stmt FROM @fix;
+EXECUTE stmt;
+DEALLOCATE PREPARE stmt;
