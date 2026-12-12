@@ -57,7 +57,7 @@
   </div>
   <div class="card-footer text-muted small">
     <?php $open = array_udiff(QuotationAccess::knownCompanies(), array_merge([], ...array_column($teams, 'companies')), 'strcasecmp'); ?>
-    <?php if ($open): ?><div>Seen by everyone (ticked on no team): <strong><?= e(implode(', ', $open)) ?></strong></div><?php endif; ?>
+    <?php if ($open): ?><div>Seen by every Agent (ticked on no team): <strong><?= e(implode(', ', $open)) ?></strong></div><?php endif; ?>
     To put someone in a team, edit them under <a href="<?= url('agents') ?>">Agents</a> and tick their Teams. A person can be in several.
   </div>
 </div>

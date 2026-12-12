@@ -246,8 +246,8 @@
     <ul class="small text-muted mb-0">
       <li>The <strong>Teams</strong> page lists each team, its manager and members. Only <strong>Admin</strong> can add or edit a team; a Manager can look.</li>
       <li>To put someone in a team, go to <strong>Agents</strong>, edit the user and tick the <strong>Teams</strong>. One person can be in several; <strong>All teams</strong> ticks every team that exists now (tick again after adding a new team).</li>
-      <li>A team with members cannot be deleted. A team does not change fees or payouts, and Managers still see all deals.</li>
-      <li><strong>Private quotations</strong> (Admin, on the team form): quotations of a ticked company are hidden from everyone outside that team, on the Quotations page, in the deal form lookup and in the deal list. A company ticked on no team is open to everyone.</li>
+      <li>A team with members cannot be deleted. A team does not change fees or payouts.</li>
+      <li><strong>Private quotations</strong> (Admin, on the team form): quotations of a ticked company are hidden from Agents outside that team, in the deal form lookup and in the deal list. A company ticked on no team is open to every Agent. Admin and Manager see all.</li>
     </ul>
   </div>
 </div>

@@ -57,7 +57,7 @@
           <label class="form-check-label" for="company<?= $i ?>"><?= e($c) ?></label>
         </div>
         <?php endforeach; ?>
-        <div class="form-text">Quotations of a ticked company are seen only by this team (and any other team that ticks it) and by Admin.
+        <div class="form-text">Among Agents, quotations of a ticked company are seen only by this team (and any other team that ticks it). Admin and Manager see all.
           A company ticked on no team is seen by everyone.</div>
         <?php endif; ?>
       </div>
