@@ -14,7 +14,7 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0">
         <thead class="table-light">
-          <tr><th>Team</th><th>Manager</th><th>Members</th><?php if (Auth::isAdmin()): ?><th>Actions</th><?php endif; ?></tr>
+          <tr><th>Team</th><th>Manager</th><th>Members</th><th>Private quotations</th><?php if (Auth::isAdmin()): ?><th>Actions</th><?php endif; ?></tr>
         </thead>
         <tbody>
         <?php foreach ($teams as $t): ?>
@@ -30,6 +30,7 @@
             <?php endforeach; ?>
             <?php endif; ?>
           </td>
+          <td><?= $t['companies'] ? e(implode(', ', $t['companies'])) : '<span class="text-muted">None</span>' ?></td>
           <?php if (Auth::isAdmin()): ?>
           <td>
             <div class="d-flex gap-1">
@@ -48,13 +49,15 @@
         </tr>
         <?php endforeach; ?>
         <?php if (!$teams): ?>
-        <tr><td colspan="4" class="text-center text-muted py-4">No teams yet.</td></tr>
+        <tr><td colspan="5" class="text-center text-muted py-4">No teams yet.</td></tr>
         <?php endif; ?>
         </tbody>
       </table>
     </div>
   </div>
   <div class="card-footer text-muted small">
+    <?php $open = array_udiff(QuotationAccess::knownCompanies(), array_merge([], ...array_column($teams, 'companies')), 'strcasecmp'); ?>
+    <?php if ($open): ?><div>Seen by everyone (ticked on no team): <strong><?= e(implode(', ', $open)) ?></strong></div><?php endif; ?>
     To put someone in a team, edit them under <a href="<?= url('agents') ?>">Agents</a> and tick their Teams. A person can be in several.
   </div>
 </div>

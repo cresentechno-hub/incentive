@@ -1,7 +1,7 @@
 <?php $pageTitle = 'Quotations'; ?>
 <?php
 $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_query(
-    array_filter(['search' => $filters['search'], 'show' => $filters['show']], 'strlen') + ['page' => $p]
+    array_filter(['search' => $filters['search'], 'show' => $filters['show'], 'company' => $filters['company']], 'strlen') + ['page' => $p]
 );
 ?>
 
@@ -41,6 +41,14 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
       <div class="col-auto">
         <input type="text" name="search" class="form-control form-control-sm"
                placeholder="Quotation / client / invoice…" value="<?= e($filters['search']) ?>">
+      </div>
+      <div class="col-auto">
+        <select name="company" class="form-select form-select-sm" aria-label="Company">
+          <option value="">All companies</option>
+          <?php foreach ($companies as $c): ?>
+          <option value="<?= e($c) ?>" <?= $filters['company'] === $c ? 'selected' : '' ?>><?= e($c) ?></option>
+          <?php endforeach; ?>
+        </select>
       </div>
       <div class="col-auto">
         <select name="show" class="form-select form-select-sm">

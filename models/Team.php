@@ -75,6 +75,7 @@ class Team extends BaseModel
         }
         foreach ($teams as &$t) {
             $t['members'] = $members[(int)$t['id']] ?? [];
+            $t['companies'] = QuotationAccess::forTeam((int)$t['id']);
         }
         unset($t);
         return $teams;

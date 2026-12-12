@@ -40,7 +40,26 @@
           </option>
           <?php endforeach; ?>
         </select>
-        <div class="form-text">For information only: it does not change who can see what.</div>
+        <div class="form-text">For information only. Access comes from team membership, set under Agents.</div>
+      </div>
+
+      <div class="mb-4">
+        <span class="form-label fw-medium d-block mb-2">Private quotations</span>
+        <?php if (!QuotationAccess::available()): ?>
+        <div class="form-text">Import database/migrations/005_team_companies.sql to use this.</div>
+        <?php elseif (!$companies): ?>
+        <div class="form-text">No Job Order company is configured yet.</div>
+        <?php else: ?>
+        <?php foreach ($companies as $i => $c): ?>
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" name="companies[]" id="company<?= $i ?>" value="<?= e($c) ?>"
+                 <?= in_array($c, $ticked, true) ? 'checked' : '' ?>>
+          <label class="form-check-label" for="company<?= $i ?>"><?= e($c) ?></label>
+        </div>
+        <?php endforeach; ?>
+        <div class="form-text">Quotations of a ticked company are seen only by this team (and any other team that ticks it) and by Admin.
+          A company ticked on no team is seen by everyone.</div>
+        <?php endif; ?>
       </div>
 
       <div class="d-flex gap-2">

@@ -62,6 +62,14 @@ CREATE TABLE IF NOT EXISTS `user_teams` (
     FOREIGN KEY (`team_id`) REFERENCES `teams`(`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- Job Order companies whose quotations are private to a team.
+CREATE TABLE IF NOT EXISTS `team_companies` (
+    `team_id` INT UNSIGNED NOT NULL,
+    `company` VARCHAR(50)  NOT NULL,
+    PRIMARY KEY (`team_id`, `company`),
+    FOREIGN KEY (`team_id`) REFERENCES `teams`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ── Deals ────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `deals` (
     `id`              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

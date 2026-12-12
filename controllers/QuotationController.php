@@ -10,6 +10,7 @@ class QuotationController
         $filters = [
             'search' => Security::sanitize($_GET['search'] ?? ''),
             'show'   => Security::sanitize($_GET['show'] ?? ''),
+            'company' => Security::sanitize($_GET['company'] ?? ''),
         ];
         $ready = JobQuotation::available();
         $list = $ready
@@ -18,7 +19,9 @@ class QuotationController
         $status = $ready ? JobQuotation::syncStatus() : [];
         $configured = JobOrderClient::isConfigured();
 
-        render('quotations/index', compact('filters', 'list', 'status', 'ready', 'configured'));
+        $companies = array_values(array_filter(QuotationAccess::knownCompanies(), [QuotationAccess::class, 'canSee']));
+
+        render('quotations/index', compact('filters', 'list', 'status', 'ready', 'configured', 'companies'));
     }
 
     public function sync(mixed $id = null): void
@@ -36,6 +39,9 @@ class QuotationController
 
         set_time_limit(300);
         foreach (QuotationSync::run() as $r) {
+            if (!QuotationAccess::canSee($r['company'])) {
+                continue;
+            }
             if ($r['error'] !== null) {
                 Session::flash('danger', $r['company'] . ': ' . $r['error']);
                 continue;

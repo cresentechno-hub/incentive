@@ -35,7 +35,7 @@ class DealController
         $quotationId = Security::int($_GET['quotation'] ?? 0);
         if ($quotationId > 0 && Auth::can('Admin', 'Manager') && JobQuotation::available()) {
             $q = JobQuotation::find($quotationId);
-            if ($q) {
+            if ($q && QuotationAccess::canSee($q['company'])) {
                 $deal = [
                     'client_name'     => $q['client_name'],
                     'product_service' => $q['quotation_no'],
@@ -105,7 +105,9 @@ class DealController
             return;
         }
 
-        $res   = JobOrderClient::search($q, 12);
+        // only the companies this person's teams may see are asked at all
+        $sources = array_values(array_filter(JobOrderClient::sources(), static fn (array $s): bool => QuotationAccess::canSee($s['name'])));
+        $res   = JobOrderClient::search($q, 12, $sources);
         $items = $res['items'];
 
         // How many deals already carry each quotation no (so nobody logs the same quotation twice by accident).
@@ -248,6 +250,9 @@ class DealController
     /** @return string[] an error when another deal already has this quotation. Agents are not told whose it is. */
     private function quotationTaken(string $quotationNo, int $exceptId = 0): array
     {
+        if (QuotationAccess::belongsToOtherTeam($quotationNo)) {
+            return ["Quotation No $quotationNo belongs to another team. Ask an Admin if that is wrong."];
+        }
         $other = Deal::withQuotation($quotationNo, $exceptId);
         if (!$other) {
             return [];

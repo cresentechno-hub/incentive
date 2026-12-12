@@ -39,6 +39,9 @@ class JobQuotation extends BaseModel
         $in = implode(',', array_fill(0, count($nos), '?'));
         $byNo = [];
         foreach (Database::fetchAll("SELECT * FROM job_quotations WHERE removed_at IS NULL AND quotation_no IN ($in) ORDER BY created_date, id", $nos) as $q) {
+            if (!QuotationAccess::canSee($q['company'])) {
+                continue;
+            }
             $byNo[mb_strtoupper($q['quotation_no'])] = $q;
         }
 
@@ -62,6 +65,15 @@ class JobQuotation extends BaseModel
     {
         $where = ['q.removed_at IS NULL'];
         $params = [];
+        $hidden = QuotationAccess::hidden();                       // other teams' companies
+        if ($hidden) {
+            $where[] = 'q.company NOT IN (' . implode(',', array_fill(0, count($hidden), '?')) . ')';
+            array_push($params, ...$hidden);
+        }
+        if (($filters['company'] ?? '') !== '') {
+            $where[] = 'q.company = ?';
+            $params[] = $filters['company'];
+        }
         if (($filters['search'] ?? '') !== '') {
             $where[] = '(q.quotation_no LIKE ? OR q.client_name LIKE ? OR q.invoice_no LIKE ?)';
             $like = '%' . addcslashes($filters['search'], '\\%_') . '%';
@@ -111,9 +123,9 @@ class JobQuotation extends BaseModel
     /** @return array<int, array{company: string, last_sync: string, n: int}> */
     public static function syncStatus(): array
     {
-        return Database::fetchAll(
+        return array_values(array_filter(Database::fetchAll(
             'SELECT company, MAX(synced_at) AS last_sync, SUM(removed_at IS NULL) AS n
              FROM job_quotations GROUP BY company ORDER BY company'
-        );
+        ), static fn (array $r): bool => QuotationAccess::canSee($r['company'])));
     }
 }

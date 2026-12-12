@@ -27,7 +27,9 @@ class TeamController
             return;
         }
         $teamId = Team::insert($data);
-        AuditLog::record('TEAM_CREATED', 'teams', $teamId, [], $data);
+        $companies = $this->companies();
+        QuotationAccess::setForTeam($teamId, $companies);
+        AuditLog::record('TEAM_CREATED', 'teams', $teamId, [], $data + ['companies' => $companies]);
         Session::flash('success', 'Team created.');
         redirect('teams');
     }
@@ -53,8 +55,10 @@ class TeamController
             $this->form(['id' => $team['id']] + $data, $errors);
             return;
         }
+        $companies = $this->companies();
+        AuditLog::record('TEAM_UPDATED', 'teams', (int)$id, $team + ['companies' => QuotationAccess::forTeam((int)$id)], $data + ['companies' => $companies]);
         Team::update((int)$id, $data);
-        AuditLog::record('TEAM_UPDATED', 'teams', (int)$id, $team, $data);
+        QuotationAccess::setForTeam((int)$id, $companies);
         Session::flash('success', 'Team updated.');
         redirect('teams');
     }
@@ -79,7 +83,19 @@ class TeamController
 
     private function form(?array $team, array $errors = []): void
     {
-        render('teams/form', ['team' => $team, 'managers' => Team::possibleManagers(), 'errors' => $errors]);
+        // after a validation error keep what was ticked, otherwise show what is stored
+        $ticked = $errors ? $this->companies() : (empty($team['id']) ? [] : QuotationAccess::forTeam((int)$team['id']));
+        render('teams/form', [
+            'team' => $team, 'managers' => Team::possibleManagers(), 'errors' => $errors,
+            'companies' => QuotationAccess::knownCompanies(), 'ticked' => $ticked,
+        ]);
+    }
+
+    /** @return string[] the ticked companies that really exist */
+    private function companies(): array
+    {
+        $posted = is_array($_POST['companies'] ?? null) ? array_map('strval', $_POST['companies']) : [];
+        return array_values(array_intersect(QuotationAccess::knownCompanies(), $posted));
     }
 
     /** @return array{0: array{name: string, manager_id: ?int}, 1: string[]} */

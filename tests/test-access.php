@@ -39,6 +39,10 @@ if (($argv[1] ?? '') === '--request') {
         while (ob_get_level() > 0) { $body = ob_get_clean() . $body; }
         echo json_encode(['status' => http_response_code() ?: 200, 'body' => base64_encode($body)]);
     });
+    if (!empty($req['sources'])) {
+        // unreachable on purpose: the error list then shows which companies were asked
+        define('JOBORDER_SOURCES', array_map(static fn ($n) => ['name' => $n, 'url' => 'http://127.0.0.1:1', 'key' => 'x'], ['CST-Tom', 'CST-Chong', 'Amarad']));
+    }
     require $root . '/public/index.php';
     exit;
 }
@@ -87,8 +91,8 @@ $as = static function (?int $id, ?string $claimedRole = null) use ($value): arra
     $claimedRole ??= (string) $value("SELECT r.name FROM users u JOIN roles r ON r.id=u.role_id WHERE u.id=$id");
     return ['user_id' => $id, 'user_role' => $claimedRole, 'user' => ['id' => $id, 'name' => 'Session copy', 'role_name' => $claimedRole]];
 };
-$request = static function (array $session, string $path, ?array $post = null): array {
-    $req = base64_encode(json_encode(['session' => $session, 'method' => $post === null ? 'GET' : 'POST', 'path' => $path, 'post' => $post ?? []]));
+$request = static function (array $session, string $path, ?array $post = null, bool $sources = false): array {
+    $req = base64_encode(json_encode(['session' => $session, 'method' => $post === null ? 'GET' : 'POST', 'path' => $path, 'post' => $post ?? [], 'sources' => $sources]));
     $out = (string) shell_exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg(__FILE__) . ' --request ' . $req);
     $res = json_decode($out, true);
     return $res ? [$res['status'], base64_decode($res['body'])] : [0, $out];
@@ -262,6 +266,56 @@ ok(!array_filter($codes, static fn ($c) => $c >= 400 || $c === 0), 'files upload
 $server->exec('RENAME TABLE user_teams_off TO user_teams');
 $request($as($adminId), "teams/delete/$tomId", []);
 ok($teamCount() === 1, 'an empty one can be deleted by Admin');
+
+echo "\n== Quotations are private between teams ==\n";
+$now = date('Y-m-d H:i:s');
+$mkQ = static fn (string $company, string $no) => $add('job_quotations', ['company' => $company, 'quotation_no' => $no, 'client_name' => "Client $no", 'invoice_no' => "INV-$no", 'first_seen_at' => $now, 'synced_at' => $now]);
+$qTom = $mkQ('CST-Tom', 'QT-TOM-1');
+$qChong = $mkQ('CST-Chong', 'QT-CHG-1');
+$qOpen = $mkQ('Amarad', 'QT-AMA-1');
+$request($as($adminId), 'teams/store', ['name' => 'Tom']);
+$tomId = (int) $value("SELECT id FROM teams WHERE name='Tom'");
+$server->exec("INSERT INTO user_teams (user_id, team_id) VALUES ($manager, $tomId), ($annie, $tomId), ($bob, $chongId)");
+$seen = static function (int $who, string $path = 'quotations') use ($request, $as): string {
+    [$c, $body] = $request($as($who), $path);
+    preg_match_all('/QT-(TOM|CHG|AMA)-1(?=\s*<div)/', $body, $m);
+    sort($m[1]);
+    return $c === 200 ? implode(',', $m[1]) : "HTTP $c";
+};
+ok($seen($manager) === 'AMA,CHG,TOM', 'nothing is hidden until a company is ticked on a team', $seen($manager));
+$request($as($adminId), "teams/update/$tomId", ['name' => 'Tom', 'companies' => ['CST-Tom']]);
+$request($as($adminId), "teams/update/$chongId", ['name' => 'Chong', 'companies' => ['CST-Chong', 'Made-Up']]);
+ok((string) $value('SELECT GROUP_CONCAT(company ORDER BY company) FROM team_companies') === 'CST-Chong,CST-Tom', 'Admin ticks each team\'s company; a made-up one is ignored');
+ok($seen($manager) === 'AMA,TOM', 'a Tom team Manager does not see Chong quotations', $seen($manager));
+ok($seen($manager, 'quotations?company=CST-Chong') === '' && $seen($manager, 'quotations?company=CST-Tom') === 'TOM', 'asking for the other company by address shows nothing');
+[, $body] = $request($as($manager), 'quotations');
+ok(!str_contains($body, '>CST-Chong<') && str_contains($body, '>CST-Tom<') && !str_contains($body, 'QT-CHG'), 'the filter and the update times do not list the other company');
+ok($seen($adminId) === 'AMA,CHG,TOM' && $seen($adminId, 'quotations?company=CST-Chong') === 'CHG', 'Admin sees all and can filter by company');
+[, $body] = $request($as($manager), "deals/create?quotation=$qChong");
+ok(!str_contains($body, 'QT-CHG') && !str_contains($body, 'Client QT'), '"Log deal" cannot be opened for another team\'s quotation');
+[, $body] = $request($as($annie), 'deals/quotations?q=QT', null, true);
+ok(str_contains($body, 'CST-Tom') && str_contains($body, 'Amarad') && !str_contains($body, 'CST-Chong'), 'the deal form lookup does not ask the other team\'s database', $body);
+[, $body] = $request($as($bob), 'deals/quotations?q=QT', null, true);
+ok(str_contains($body, 'CST-Chong') && !str_contains($body, 'CST-Tom'), 'and the other way round', $body);
+$dealCount = static fn () => (int) $value('SELECT COUNT(*) FROM deals');
+$before = $dealCount();
+[, $body] = $request($as($annie), 'deals/store', ['client_name' => 'ZZA-X', 'product_service' => 'QT-CHG-1', 'deal_value' => '5']);
+ok($dealCount() === $before && str_contains($body, 'belongs to another team'), 'another team\'s quotation number cannot be logged by hand');
+$request($as($annie), 'deals/store', ['client_name' => 'ZZA-OWN', 'product_service' => 'QT-TOM-1', 'deal_value' => '5']);
+ok($dealCount() === $before + 1, 'the team\'s own quotation can');
+[, $body] = $request($as($annie), 'deals');
+ok(str_contains($body, 'INV-QT-TOM-1'), 'with its invoice number shown');
+$server->exec("DELETE FROM user_teams WHERE user_id=$annie");
+[, $body] = $request($as($annie), 'deals');
+ok(!str_contains($body, 'INV-QT-TOM-1'), 'leaving the team hides the imported details again');
+$server->exec("DELETE FROM user_teams WHERE user_id=$manager");
+ok($seen($manager) === 'AMA', 'someone in no team sees only companies that are open to all', $seen($manager));
+$server->exec("INSERT INTO user_teams (user_id, team_id) VALUES ($manager, $tomId), ($manager, $chongId)");
+ok($seen($manager) === 'AMA,CHG,TOM', 'someone in both teams sees both', $seen($manager));
+$server->exec('RENAME TABLE team_companies TO team_companies_off');
+$codes = [$request($as($manager), 'quotations')[0], $request($as($adminId), 'teams')[0], $request($as($adminId), "teams/edit/$tomId")[0], $request($as($bob), 'deals')[0]];
+ok(!array_filter($codes, static fn ($c) => $c !== 200), 'files uploaded before update 005 do not break the site', implode(',', $codes));
+$server->exec('RENAME TABLE team_companies_off TO team_companies');
 
 echo "\n== Signed out ==\n";
 foreach (['dashboard', 'deals', 'incentives/ledger', "agents/view/$bob", "payouts/export/$batch", 'quotations', 'deals/quotations?q=ZZ'] as $path) {
