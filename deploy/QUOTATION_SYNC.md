@@ -23,7 +23,8 @@ Deals link to a quotation by **Quotation No**. No deal, rule or payout is change
 3. Copy `config/api_keys.example.php` to `config/api_keys.php` and paste each printed line in (skip if already there).
 
 ### 2. Incentive system
-1. phpMyAdmin > the incentive database > Import `database/migrations/001_job_quotations.sql`.
+1. phpMyAdmin > the incentive database > Import, in this order, from `database/migrations/`:
+   `001_job_quotations.sql`, `002_agent_details.sql`, `003_teams_tom_chong.sql`. Do this **before** uploading.
 2. Upload the new and changed files (keep the server's `config.local.php`).
 3. Add to the server's `config.local.php`, one line per company, with the matching key:
    ```php
