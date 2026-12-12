@@ -40,10 +40,9 @@ class User extends BaseModel
     public static function findWithRole(int $id): ?array
     {
         return Database::fetch(
-            "SELECT u.*, r.name AS role_name, t.name AS team_name
+            "SELECT u.*, r.name AS role_name
              FROM users u
              JOIN roles r ON u.role_id = r.id
-             LEFT JOIN teams t ON u.team_id = t.id
              WHERE u.id = ?",
             [$id]
         );
@@ -52,10 +51,9 @@ class User extends BaseModel
     public static function getAllWithRoles(): array
     {
         return Database::fetchAll(
-            "SELECT u.*, r.name AS role_name, t.name AS team_name
+            "SELECT u.*, r.name AS role_name
              FROM users u
              JOIN roles r ON u.role_id = r.id
-             LEFT JOIN teams t ON u.team_id = t.id
              ORDER BY r.id, u.name"
         );
     }
@@ -63,10 +61,9 @@ class User extends BaseModel
     public static function getAgents(): array
     {
         return Database::fetchAll(
-            "SELECT u.*, t.name AS team_name
+            "SELECT u.*
              FROM users u
              JOIN roles r ON u.role_id = r.id
-             LEFT JOIN teams t ON u.team_id = t.id
              WHERE r.name = 'Agent' AND u.status = 'active'
              ORDER BY u.name"
         );

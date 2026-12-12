@@ -55,6 +55,6 @@
     </div>
   </div>
   <div class="card-footer text-muted small">
-    To put someone in a team, edit them under <a href="<?= url('agents') ?>">Agents</a> and choose the Team.
+    To put someone in a team, edit them under <a href="<?= url('agents') ?>">Agents</a> and tick their Teams. A person can be in several.
   </div>
 </div>

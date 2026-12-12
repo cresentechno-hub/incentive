@@ -30,7 +30,7 @@
               <?= e($a['role_name']) ?>
             </span>
           </td>
-          <td><?= e($a['team_name'] ?? '—') ?></td>
+          <td><?= e($teamNames[$a['id']] ?? '—') ?></td>
           <td>
             <span class="badge bg-<?= $a['status'] === 'active' ? 'success' : 'secondary' ?>">
               <?= ucfirst($a['status']) ?>

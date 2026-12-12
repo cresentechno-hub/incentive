@@ -52,6 +52,16 @@ CREATE TABLE IF NOT EXISTS `teams` (
 ALTER TABLE `users`
     ADD CONSTRAINT `fk_users_team` FOREIGN KEY (`team_id`) REFERENCES `teams`(`id`) ON DELETE SET NULL;
 
+-- A user can be in several teams. users.team_id above is no longer used.
+CREATE TABLE IF NOT EXISTS `user_teams` (
+    `user_id` INT UNSIGNED NOT NULL,
+    `team_id` INT UNSIGNED NOT NULL,
+    PRIMARY KEY (`user_id`, `team_id`),
+    INDEX `idx_user_teams_team` (`team_id`),
+    FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE,
+    FOREIGN KEY (`team_id`) REFERENCES `teams`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- ── Deals ────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `deals` (
     `id`              INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,

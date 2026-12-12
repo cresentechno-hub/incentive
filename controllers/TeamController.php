@@ -66,7 +66,7 @@ class TeamController
 
         $team = Team::find((int)$id);
         if ($team) {
-            if (Database::fetch('SELECT id FROM users WHERE team_id = ? LIMIT 1', [(int)$id])) {
+            if (Team::hasMembers((int)$id)) {
                 Session::flash('warning', 'That team still has members. Move them to another team first.');
             } else {
                 Team::delete((int)$id);

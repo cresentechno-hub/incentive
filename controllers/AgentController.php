@@ -7,7 +7,8 @@ class AgentController
         Auth::require('Admin', 'Manager');
         $agents = User::getAllWithRoles();
         $period = Security::sanitize($_GET['period'] ?? currentPeriod());
-        render('agents/index', compact('agents', 'period'));
+        $teamNames = Team::namesByUser();
+        render('agents/index', compact('agents', 'period', 'teamNames'));
     }
 
     public function view(mixed $id = null): void
@@ -29,7 +30,7 @@ class AgentController
         Auth::require('Admin');
         $roles = User::getRoles();
         $teams = User::getTeams();
-        render('agents/form', ['agent' => null, 'roles' => $roles, 'teams' => $teams]);
+        render('agents/form', ['agent' => null, 'roles' => $roles, 'teams' => $teams, 'teamIds' => []]);
     }
 
     public function store(mixed $id = null): void
@@ -43,6 +44,7 @@ class AgentController
                 'agent'  => $_POST,
                 'roles'  => User::getRoles(),
                 'teams'  => User::getTeams(),
+                'teamIds' => $this->teamIds($_POST),
                 'errors' => $errors,
             ]);
             return;
@@ -50,7 +52,6 @@ class AgentController
 
         $userId = User::insert([
             'role_id'       => Security::int($_POST['role_id']),
-            'team_id'       => !empty($_POST['team_id']) ? Security::int($_POST['team_id']) : null,
             'name'          => Security::sanitize($_POST['name']),
             'email'         => Security::email($_POST['email']),
             'username'      => $this->username($_POST),
@@ -58,7 +59,9 @@ class AgentController
             'status'        => 'active',
         ] + $this->details($_POST));
 
-        AuditLog::record('USER_CREATED', 'users', $userId);
+        $teamIds = $this->teamIds($_POST);
+        Team::setForUser($userId, $teamIds);
+        AuditLog::record('USER_CREATED', 'users', $userId, [], ['teams' => $teamIds]);
         Session::flash('success', 'User account created.');
         redirect('agents');
     }
@@ -71,7 +74,8 @@ class AgentController
 
         $roles = User::getRoles();
         $teams = User::getTeams();
-        render('agents/form', compact('agent', 'roles', 'teams'));
+        $teamIds = Team::idsForUser((int)$id);
+        render('agents/form', compact('agent', 'roles', 'teams', 'teamIds'));
     }
 
     public function updateAgent(mixed $id = null): void
@@ -88,6 +92,7 @@ class AgentController
                 'agent'  => array_merge($agent, $_POST),
                 'roles'  => User::getRoles(),
                 'teams'  => User::getTeams(),
+                'teamIds' => $this->teamIds($_POST),
                 'errors' => $errors,
             ]);
             return;
@@ -95,7 +100,6 @@ class AgentController
 
         $updates = [
             'role_id'  => Security::int($_POST['role_id']),
-            'team_id'  => !empty($_POST['team_id']) ? Security::int($_POST['team_id']) : null,
             'name'     => Security::sanitize($_POST['name']),
             'email'    => Security::email($_POST['email']),
             'username' => $this->username($_POST),
@@ -105,10 +109,21 @@ class AgentController
             $updates['password_hash'] = password_hash((string)$_POST['password'], PASSWORD_BCRYPT);
         }
 
-        AuditLog::record('USER_UPDATED', 'users', (int)$id, $this->forAudit($agent), $this->forAudit($updates));
+        $teamIds = $this->teamIds($_POST);
+        AuditLog::record('USER_UPDATED', 'users', (int)$id,
+            $this->forAudit($agent) + ['teams' => Team::idsForUser((int)$id)],
+            $this->forAudit($updates) + ['teams' => $teamIds]);
         User::update((int)$id, $updates);
+        Team::setForUser((int)$id, $teamIds);
         Session::flash('success', 'User updated.');
         redirect('agents');
+    }
+
+    /** The ticked teams that really exist. */
+    private function teamIds(array $data): array
+    {
+        $ticked = is_array($data['team_ids'] ?? null) ? array_map('intval', $data['team_ids']) : [];
+        return array_values(array_intersect(array_map('intval', array_column(User::getTeams(), 'id')), $ticked));
     }
 
     /** Trimmed username, or null when left blank (blank must be NULL, not '', for the UNIQUE index). */

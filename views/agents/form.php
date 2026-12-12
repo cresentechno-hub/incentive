@@ -105,16 +105,26 @@
           </select>
         </div>
         <div class="col-sm-6">
-          <label class="form-label fw-medium">Team</label>
-          <select name="team_id" class="form-select">
-            <option value="">No Team</option>
-            <?php foreach ($teams as $t): ?>
-            <option value="<?= $t['id'] ?>"
-              <?= (string)($agent['team_id'] ?? '') === (string)$t['id'] ? 'selected' : '' ?>>
-              <?= e($t['name']) ?>
-            </option>
-            <?php endforeach; ?>
-          </select>
+          <span class="form-label fw-medium d-block mb-2">Teams</span>
+          <?php if (!Team::available()): ?>
+          <div class="form-text">Import database/migrations/004_user_teams.sql to use teams.</div>
+          <?php elseif (!$teams): ?>
+          <div class="form-text">No teams yet.</div>
+          <?php else: ?>
+          <?php if (count($teams) > 1): ?>
+          <div class="form-check border-bottom pb-1 mb-1">
+            <input type="checkbox" class="form-check-input" id="allTeams">
+            <label class="form-check-label fw-medium" for="allTeams">All teams</label>
+          </div>
+          <?php endif; ?>
+          <?php foreach ($teams as $t): ?>
+          <div class="form-check">
+            <input type="checkbox" class="form-check-input team-box" name="team_ids[]" id="team<?= (int)$t['id'] ?>"
+                   value="<?= (int)$t['id'] ?>" <?= in_array((int)$t['id'], $teamIds, true) ? 'checked' : '' ?>>
+            <label class="form-check-label" for="team<?= (int)$t['id'] ?>"><?= e($t['name']) ?></label>
+          </div>
+          <?php endforeach; ?>
+          <?php endif; ?>
         </div>
       </div>
 
@@ -140,3 +150,15 @@
 
 </div>
 </div>
+
+<script>
+(function () {
+  var all = document.getElementById('allTeams');
+  if (!all) return;
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.team-box'));
+  function sync() { all.checked = boxes.every(function (b) { return b.checked; }); }
+  all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); });
+  boxes.forEach(function (b) { b.addEventListener('change', sync); });
+  sync();
+})();
+</script>
