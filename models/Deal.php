@@ -4,6 +4,13 @@ class Deal extends BaseModel
 {
     protected static string $table = 'deals';
 
+    /**
+     * Deals the ordinary rules still work on: Approved, or marked Paid only because the payment-date incentive was paid out.
+     */
+    public const OPEN_TO_RULES = "(deals.status = 'Approved' OR (deals.status = 'Paid' AND NOT EXISTS (
+        SELECT 1 FROM agent_incentives x JOIN incentive_rules r ON r.id = x.rule_id
+        WHERE x.deal_id = deals.id AND r.rule_type <> 'payment')))";
+
     /** An Agent may not change a deal once it is Approved or Paid: its value decides their own fee. */
     public static function lockedForUser(array $deal): bool
     {
@@ -82,7 +89,7 @@ class Deal extends BaseModel
              FROM deals
              WHERE agent_id = ?
                AND DATE_FORMAT(closing_date,'%Y-%m') = ?
-               AND status = 'Approved'",
+               AND " . self::OPEN_TO_RULES,
             [$agentId, $period]
         );
         return (float)($row['total'] ?? 0);

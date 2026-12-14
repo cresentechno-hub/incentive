@@ -27,7 +27,7 @@ class IncentiveCalculator
      */
     public function calculateForDeal(array $deal): array
     {
-        if ($deal['status'] !== 'Approved') {
+        if (!in_array($deal['status'], ['Approved', 'Paid'], true)) {       // which Paid ones: see Deal::OPEN_TO_RULES
             return [];
         }
 
@@ -93,7 +93,7 @@ class IncentiveCalculator
         $deals = Database::fetchAll(
             "SELECT * FROM deals
              WHERE DATE_FORMAT(closing_date,'%Y-%m') = ?
-               AND status = 'Approved'
+               AND " . Deal::OPEN_TO_RULES . "
              ORDER BY agent_id, closing_date",
             [$period]
         );

@@ -13,7 +13,55 @@ class IncentiveController
     {
         Auth::require('Admin', 'Manager');
         $rules = IncentiveRule::getAllWithCreator();
-        render('incentives/rules', compact('rules'));
+        $paymentRules = PaymentIncentive::available() ? PaymentIncentive::rules() : [];
+        render('incentives/rules', compact('rules', 'paymentRules'));
+    }
+
+    /** The % of the two payment-date rules (Admin and Manager); the number of days and on/off are Admin only. */
+    public function paymentRates(mixed $id = null): void
+    {
+        Auth::require('Admin', 'Manager');
+        Security::requireCsrf();
+
+        $rules = PaymentIncentive::available() ? PaymentIncentive::rules() : [];
+        if (count($rules) !== 2) {
+            redirect('incentives/rules');
+        }
+        [$early, $late] = $rules;
+
+        $rates = [(string)($_POST['rate_early'] ?? ''), (string)($_POST['rate_late'] ?? '')];
+        foreach ($rates as $r) {
+            if (!is_numeric($r) || (float)$r <= 0 || (float)$r > 100) {
+                Session::flash('danger', 'Each rate must be above 0 and not more than 100%.');
+                redirect('incentives/rules');
+            }
+        }
+        $days = (int)$early['max_threshold'];
+        $active = (int)$early['is_active'];
+        if (Auth::isAdmin()) {
+            $days = Security::int($_POST['days'] ?? $days);
+            $active = isset($_POST['is_active']) ? 1 : 0;
+            if ($days < 1 || $days > 3650) {
+                Session::flash('danger', 'The number of days must be between 1 and 3650.');
+                redirect('incentives/rules');
+            }
+        }
+
+        foreach ([[$early, (float)$rates[0]], [$late, (float)$rates[1]]] as $i => [$rule, $rate]) {
+            $updates = [
+                'rate_value'    => $rate,
+                'name'          => $i === 0 ? "Paid within $days days" : "Paid after $days days",
+                'description'   => $i === 0 ? "Client paid within $days days of the order posting date" : "Client paid more than $days days after the order posting date",
+                'min_threshold' => $i === 0 ? 0 : $days + 1,
+                'max_threshold' => $i === 0 ? $days : null,
+                'is_active'     => $active,
+            ];
+            AuditLog::record('RULE_UPDATED', 'incentive_rules', (int)$rule['id'], $rule, $updates);
+            IncentiveRule::update((int)$rule['id'], $updates);
+            PaymentIncentive::applyNewDefault((int)$rule['id'], (float)$rule['rate_value'], $rate);
+        }
+        Session::flash('success', 'Payment-date rates saved.');
+        redirect('incentives/rules');
     }
 
     public function createRule(mixed $id = null): void
@@ -60,7 +108,7 @@ class IncentiveController
     {
         Auth::require('Admin');
         $rule = IncentiveRule::find((int)$id);
-        if (!$rule) { redirect('incentives/rules'); }
+        if (!$rule || $rule['rule_type'] === 'payment') { redirect('incentives/rules'); }
         render('incentives/rule_form', compact('rule'));
     }
 
@@ -70,7 +118,7 @@ class IncentiveController
         Security::requireCsrf();
 
         $rule = IncentiveRule::find((int)$id);
-        if (!$rule) { redirect('incentives/rules'); }
+        if (!$rule || $rule['rule_type'] === 'payment') { redirect('incentives/rules'); }
 
         $errors = $this->validateRule($_POST);
         if (!empty($errors)) {
@@ -107,7 +155,7 @@ class IncentiveController
         Security::requireCsrf();
 
         $rule = IncentiveRule::find((int)$id);
-        if ($rule) {
+        if ($rule && $rule['rule_type'] !== 'payment') {
             // Check if rule has been used in any incentives
             $used = Database::fetch(
                 'SELECT id FROM agent_incentives WHERE rule_id = ? LIMIT 1', [(int)$id]
@@ -184,7 +232,15 @@ class IncentiveController
         Security::requireCsrf();
 
         $row = AgentIncentive::find((int)$id);
-        if ($row && $row['status'] === 'pending') {
+        $rule = $row ? IncentiveRule::find((int)$row['rule_id']) : null;
+        if ($rule && $rule['rule_type'] === 'payment') {
+            $rate = trim((string)($_POST['rate'] ?? ''));
+            if (PaymentIncentive::approve((int)$id, $rate === '' ? null : (float)$rate)) {
+                Session::flash('success', 'Payment incentive approved.');
+            } else {
+                Session::flash('danger', 'Not approved: check the % (above 0, up to 100) and that the deal is still approved.');
+            }
+        } elseif ($row && $row['status'] === 'pending') {
             AgentIncentive::update((int)$id, ['status' => 'approved']);
             AuditLog::record('INCENTIVE_APPROVED', 'agent_incentives', (int)$id);
             Session::flash('success', 'Incentive approved.');

@@ -1,4 +1,4 @@
-﻿<?php $pageTitle = 'Incentive Rules'; ?>
+<?php $pageTitle = 'Incentive Rules'; ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4 class="fw-bold mb-0">Incentive Rules</h4>
@@ -13,6 +13,43 @@
   </div>
   <?php endif; ?>
 </div>
+
+<?php if (count($paymentRules) === 2): [$early, $late] = $paymentRules; ?>
+<div class="card shadow-sm mb-3">
+  <div class="card-body">
+    <h6 class="fw-bold mb-1">Payment-date incentive</h6>
+    <p class="small text-muted mb-3">Days are counted from the order posting date to the payment date entered on the
+      <a href="<?= url('quotations') ?>">Quotations</a> page. Each one must be approved by a Manager.</p>
+    <form method="POST" action="<?= url('incentives/paymentRates') ?>" class="row g-3 align-items-end">
+      <?= Security::csrfField() ?>
+      <div class="col-auto">
+        <label class="form-label small mb-1" for="days">Days</label>
+        <input type="number" id="days" name="days" class="form-control form-control-sm" style="width:6rem" min="1" max="3650"
+               value="<?= (int) $early['max_threshold'] ?>" <?= Auth::isAdmin() ? '' : 'disabled' ?>>
+      </div>
+      <div class="col-auto">
+        <label class="form-label small mb-1" for="rate_early">Paid within those days (%)</label>
+        <input type="number" id="rate_early" name="rate_early" class="form-control form-control-sm" step="0.01" min="0.01" max="100"
+               value="<?= PaymentIncentive::percent((float) $early['rate_value']) ?>" required>
+      </div>
+      <div class="col-auto">
+        <label class="form-label small mb-1" for="rate_late">Paid later (%)</label>
+        <input type="number" id="rate_late" name="rate_late" class="form-control form-control-sm" step="0.01" min="0.01" max="100"
+               value="<?= PaymentIncentive::percent((float) $late['rate_value']) ?>" required>
+      </div>
+      <?php if (Auth::isAdmin()): ?>
+      <div class="col-auto">
+        <div class="form-check">
+          <input type="checkbox" class="form-check-input" id="pay_active" name="is_active" <?= $early['is_active'] ? 'checked' : '' ?>>
+          <label class="form-check-label small" for="pay_active">Switched on</label>
+        </div>
+      </div>
+      <?php endif; ?>
+      <div class="col-auto"><button class="btn btn-sm btn-primary">Save rates</button></div>
+    </form>
+  </div>
+</div>
+<?php endif; ?>
 
 <div class="card shadow-sm">
   <div class="card-body p-0">
@@ -53,8 +90,13 @@
               <?= number_format($r['rate_value'], 2) ?>%
             <?php endif; ?>
           </td>
+          <?php if ($r['rule_type'] === 'payment'): ?>
+          <td><?= (int) $r['min_threshold'] ?> days</td>
+          <td><?= $r['max_threshold'] !== null ? (int) $r['max_threshold'] . ' days' : '<span class="text-muted">&infin;</span>' ?></td>
+          <?php else: ?>
           <td><?= money($r['min_threshold']) ?></td>
-          <td><?= $r['max_threshold'] !== null ? money($r['max_threshold']) : '<span class="text-muted">∞</span>' ?></td>
+          <td><?= $r['max_threshold'] !== null ? money($r['max_threshold']) : '<span class="text-muted">&infin;</span>' ?></td>
+          <?php endif; ?>
           <td style="font-size:.82rem">
             <?= e($r['start_date']) ?>
             <?= $r['end_date'] ? ' — ' . e($r['end_date']) : ' (ongoing)' ?>
@@ -64,7 +106,9 @@
               <?= $r['is_active'] ? 'Active' : 'Inactive' ?>
             </span>
           </td>
-          <?php if (Auth::isAdmin()): ?>
+          <?php if (Auth::isAdmin() && $r['rule_type'] === 'payment'): ?>
+          <td class="small text-muted">Set above</td>
+          <?php elseif (Auth::isAdmin()): ?>
           <td>
             <div class="d-flex gap-1">
               <a href="<?= url('incentives/editRule/' . $r['id']) ?>"

@@ -13,9 +13,9 @@ class PayoutController
     {
         Auth::require('Admin', 'Manager');
         $periods = Database::fetchAll(
-            "SELECT DISTINCT payout_period FROM agent_incentives
-             WHERE status IN ('pending','approved') AND payout_batch_id IS NULL
-             ORDER BY payout_period DESC"
+            "SELECT DISTINCT ai.payout_period FROM agent_incentives ai JOIN incentive_rules ir ON ir.id = ai.rule_id
+             WHERE ai.payout_batch_id IS NULL AND " . AgentIncentive::BATCHABLE . "
+             ORDER BY ai.payout_period DESC"
         );
         render('payouts/create', compact('periods'));
     }
@@ -108,10 +108,11 @@ class PayoutController
 
         $batch = PayoutBatch::find((int)$id);
         if ($batch && $batch['status'] === 'draft') {
-            // Return incentives to pending
+            // Return incentives to pending; payment-date ones were approved one by one and stay approved
             Database::execute(
-                "UPDATE agent_incentives SET status='pending', payout_batch_id=NULL
-                 WHERE payout_batch_id = ?",
+                "UPDATE agent_incentives ai JOIN incentive_rules ir ON ir.id = ai.rule_id
+                 SET ai.status = IF(ir.rule_type = 'payment', 'approved', 'pending'), ai.payout_batch_id = NULL
+                 WHERE ai.payout_batch_id = ?",
                 [(int)$id]
             );
             PayoutBatch::update((int)$id, ['status' => 'cancelled']);

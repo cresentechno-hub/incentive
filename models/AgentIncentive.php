@@ -29,7 +29,7 @@ class AgentIncentive extends BaseModel
         $whereClause = implode(' AND ', $where);
         return Database::fetchAll(
             "SELECT ai.*, u.name AS agent_name, u.ic_no, u.bank_name, u.bank_account_no,
-                    ir.name AS rule_name, ir.rule_type, d.client_name, d.deal_value
+                    ir.name AS rule_name, ir.rule_type, d.client_name, d.deal_value, d.product_service
              FROM agent_incentives ai
              JOIN users u ON ai.agent_id = u.id
              JOIN incentive_rules ir ON ai.rule_id = ir.id
@@ -77,13 +77,16 @@ class AgentIncentive extends BaseModel
         return (float)($row['total'] ?? 0);
     }
 
-    /** Put every unbatched incentive of the period into the batch: pending, and those approved by hand on the Ledger. */
+    /** What may go into a batch: anything approved, and pending entries except payment-date ones (a Manager approves each). */
+    public const BATCHABLE = "(ai.status = 'approved' OR (ai.status = 'pending' AND ir.rule_type <> 'payment'))";
+
+    /** Put the period's unbatched incentives into the batch. */
     public static function approveForBatch(int $batchId, string $period): int
     {
         return Database::execute(
-            "UPDATE agent_incentives
-             SET status = 'approved', payout_batch_id = ?
-             WHERE payout_period = ? AND status IN ('pending','approved') AND payout_batch_id IS NULL",
+            "UPDATE agent_incentives ai JOIN incentive_rules ir ON ir.id = ai.rule_id
+             SET ai.status = 'approved', ai.payout_batch_id = ?
+             WHERE ai.payout_period = ? AND ai.payout_batch_id IS NULL AND " . self::BATCHABLE,
             [$batchId, $period]
         );
     }

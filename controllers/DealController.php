@@ -192,6 +192,7 @@ class DealController
 
         Deal::update((int)$id, $updates);
         AuditLog::record('DEAL_UPDATED', 'deals', (int)$id, $oldValues, $updates);
+        PaymentIncentive::syncDeal((int)$id);
 
         Session::flash('success', 'Deal updated.');
         redirect('deals');
@@ -214,6 +215,7 @@ class DealController
                 'approved_at' => date('Y-m-d H:i:s'),
             ]);
             AuditLog::record('DEAL_APPROVED', 'deals', (int)$id);
+            PaymentIncentive::syncDeal((int)$id);
             Session::flash('success', 'Deal approved.');
         }
         redirectBack('deals');
@@ -241,6 +243,7 @@ class DealController
         $deal = Deal::find((int)$id);
         if ($deal) {
             AuditLog::record('DEAL_DELETED', 'deals', (int)$id, $deal);
+            PaymentIncentive::forget((int)$id);
             Deal::delete((int)$id);
             Session::flash('success', 'Deal deleted.');
         }

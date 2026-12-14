@@ -106,6 +106,9 @@ CREATE TABLE IF NOT EXISTS `job_quotations` (
     `first_seen_at`   DATETIME NOT NULL,
     `synced_at`       DATETIME NOT NULL,
     `removed_at`      DATETIME DEFAULT NULL COMMENT 'no longer listed by the Job Order system (deleted there)',
+    `payment_date`    DATE DEFAULT NULL COMMENT 'when the client paid, entered by a Manager',
+    `payment_set_by`  INT UNSIGNED DEFAULT NULL,
+    `payment_set_at`  DATETIME DEFAULT NULL,
     UNIQUE KEY `uq_company_quotation` (`company`, `quotation_no`),
     INDEX `idx_quotation_no` (`quotation_no`),
     INDEX `idx_created_date` (`created_date`)
@@ -116,7 +119,7 @@ CREATE TABLE IF NOT EXISTS `incentive_rules` (
     `id`            INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
     `name`          VARCHAR(100) NOT NULL,
     `description`   TEXT DEFAULT NULL,
-    `rule_type`     ENUM('flat','percentage','tier') NOT NULL,
+    `rule_type`     ENUM('flat','percentage','tier','payment') NOT NULL,
     `target_metric` ENUM('deal_value','deal_count','period_total') DEFAULT 'deal_value',
     `rate_value`    DECIMAL(10,4) NOT NULL COMMENT 'Fixed amount (flat) or % rate (percentage/tier)',
     `min_threshold` DECIMAL(15,2) DEFAULT 0.00,
@@ -145,6 +148,9 @@ CREATE TABLE IF NOT EXISTS `agent_incentives` (
     `payout_batch_id`    INT UNSIGNED DEFAULT NULL,
     `override_by`        INT UNSIGNED DEFAULT NULL,
     `override_at`        DATETIME DEFAULT NULL,
+    `rate_value`         DECIMAL(10,4) DEFAULT NULL,
+    `base_amount`        DECIMAL(15,2) DEFAULT NULL,
+    `days_to_payment`    INT DEFAULT NULL,
     `created_at`         TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     `updated_at`         TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (`agent_id`)        REFERENCES `users`(`id`) ON DELETE RESTRICT,
@@ -221,7 +227,10 @@ VALUES
 -- Tier: monthly total RM 10k–RM 24,999 → 4% kicker
 ('Tier Silver',          'Monthly total RM 10k–RM 24,999: 4% kicker per deal',  'tier',       'period_total', 4.0000, 10000.00, 24999.99,   '2024-01-01', NULL, 1),
 -- Tier: monthly total ≥ RM 25k → 6% kicker
-('Tier Gold',            'Monthly total ≥ RM 25,000: 6% kicker per deal',     'tier',       'period_total', 6.0000, 25000.00,  NULL,      '2024-01-01', NULL, 1);
+('Tier Gold',            'Monthly total ≥ RM 25,000: 6% kicker per deal',     'tier',       'period_total', 6.0000, 25000.00,  NULL,      '2024-01-01', NULL, 1),
+-- Payment date: min/max are days from the order posting date to the payment date
+('Paid within 60 days',  'Client paid within 60 days of the order posting date',     'payment', 'deal_value', 2.0000,  0.00, 60.00, '2024-01-01', NULL, 1),
+('Paid after 60 days',   'Client paid more than 60 days after the order posting date','payment', 'deal_value', 0.4500, 61.00, NULL,  '2024-01-01', NULL, 1);
 
 -- Standard demo login for every system we build: demoadmin / Demo@12345
 INSERT INTO users (role_id, name, email, username, password_hash, status)

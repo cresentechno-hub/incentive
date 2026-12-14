@@ -87,6 +87,19 @@
   </div>
 </div>
 
+<!-- Payment date incentive -->
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h5 class="fw-bold mb-3"><i class="bi bi-calendar-check me-2 text-primary"></i>Payment-date incentive</h5>
+    <ul class="small text-muted mb-0">
+      <li><strong>Manager / Admin:</strong> on <strong>Quotations</strong>, enter the client's <strong>Payment Date</strong> and save.</li>
+      <li>Days are counted from the order posting date (the quotation's created date). Up to 60 days earns <strong>2%</strong> of the deal value, later earns <strong>0.45%</strong>. The rates are under <strong>Rules</strong>.</li>
+      <li>The entry appears once the deal is approved. Each one must be approved by a Manager, who may change the % for that deal. It is not put into a payout before that.</li>
+      <li>After it is in a payout batch or paid, the payment date can no longer be changed.</li>
+    </ul>
+  </div>
+</div>
+
 <!-- ── Quotations from Job Order ─────────────────────────── -->
 <div class="card shadow-sm mb-4">
   <div class="card-body">

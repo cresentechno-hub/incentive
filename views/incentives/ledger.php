@@ -95,6 +95,9 @@ $paid        = array_sum(array_map(fn($r) => $r['status'] === 'paid'     ? $r['e
           <?php endif; ?>
           <td>
             <div class="fw-medium"><?= e($l['rule_name']) ?></div>
+            <?php if ($l['rule_type'] === 'payment'): ?>
+            <div class="small text-muted"><?= e($l['product_service'] ?? '') ?>: paid after <?= (int) $l['days_to_payment'] ?> days, <?= PaymentIncentive::percent((float) $l['rate_value']) ?>%</div>
+            <?php endif; ?>
           </td>
           <td><span class="badge bg-secondary"><?= e($l['rule_type']) ?></span></td>
           <td><?= e($l['client_name'] ?? '—') ?></td>
@@ -108,6 +111,10 @@ $paid        = array_sum(array_map(fn($r) => $r['status'] === 'paid'     ? $r['e
             <div class="d-flex gap-1">
               <form method="POST" action="<?= url('incentives/approveIncentive/' . $l['id']) ?>">
                 <?= Security::csrfField() ?>
+                <?php if ($l['rule_type'] === 'payment'): ?>
+                <input type="number" name="rate" class="form-control form-control-sm d-inline-block me-1" style="width:5.5rem" step="0.01" min="0.01" max="100"
+                       value="<?= PaymentIncentive::percent((float) $l['rate_value']) ?>" aria-label="Rate in percent" required>
+                <?php endif; ?>
                 <button class="btn btn-sm btn-success py-0 px-2" title="Approve">
                   <i class="bi bi-check"></i>
                 </button>

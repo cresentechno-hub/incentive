@@ -55,6 +55,9 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
           <option value="">All quotations</option>
           <option value="open"   <?= $filters['show'] === 'open' ? 'selected' : '' ?>>No deal yet</option>
           <option value="logged" <?= $filters['show'] === 'logged' ? 'selected' : '' ?>>Has a deal</option>
+          <?php if ($payments && Auth::can('Admin', 'Manager')): ?>
+          <option value="approve" <?= $filters['show'] === 'approve' ? 'selected' : '' ?>>Payment incentive to approve</option>
+          <?php endif; ?>
         </select>
       </div>
       <div class="col-auto">
@@ -76,6 +79,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
             <th>Invoice No</th>
             <th>Created</th>
             <th class="text-end">Value</th>
+            <?php if ($payments): ?><th>Payment Date</th><?php endif; ?>
             <th>Deal</th>
           </tr>
         </thead>
@@ -95,12 +99,54 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
           <td><?= $q['invoice_no'] !== '' ? e($q['invoice_no']) : '<span class="text-muted">—</span>' ?></td>
           <td class="text-nowrap"><?= $q['created_date'] ? e(date('d M Y', strtotime($q['created_date']))) : '—' ?></td>
           <td class="text-end text-nowrap"><?= money((float) $q['quotation_value']) ?></td>
+          <?php if ($payments): ?>
+          <td class="text-nowrap">
+            <?php if (Auth::can('Admin', 'Manager')): ?>
+            <form method="POST" action="<?= url('quotations/paymentDate/' . $q['id']) ?>" class="d-flex gap-1">
+              <?= Security::csrfField() ?>
+              <input type="date" name="payment_date" class="form-control form-control-sm" style="width:9.5rem"
+                     value="<?= e($q['payment_date'] ?? '') ?>" min="<?= e($q['created_date'] ?? '') ?>" aria-label="Payment date">
+              <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Save payment date"><i class="bi bi-check-lg"></i></button>
+            </form>
+            <?php elseif ($q['payment_date'] && $q['deals']): ?>
+            <?= e(date('d M Y', strtotime($q['payment_date']))) ?>
+            <?php else: ?>
+            <span class="text-muted">&mdash;</span>
+            <?php endif; ?>
+            <?php if ($q['payment_date'] && $q['created_date'] && (Auth::can('Admin', 'Manager') || $q['deals'])): ?>
+            <div class="small text-muted"><?= PaymentIncentive::days($q['created_date'], $q['payment_date']) ?> days after posting</div>
+            <?php endif; ?>
+          </td>
+          <?php endif; ?>
           <td>
             <?php foreach ($q['deals'] as $d): ?>
             <div class="text-nowrap">
               <a href="<?= url('deals/edit/' . $d['id']) ?>">#<?= (int) $d['id'] ?> <?= e($d['agent_name']) ?></a>
               <span class="badge bg-<?= statusBadge($d['status']) ?>"><?= e($d['status']) ?></span>
             </div>
+            <?php if ($p = $d['payment']): ?>
+            <div class="small text-nowrap mb-1">
+              Payment incentive: <?= PaymentIncentive::percent((float) $p['rate_value']) ?>% = <strong><?= money((float) $p['earned_amount']) ?></strong>
+              <span class="badge bg-<?= statusBadge($p['status']) ?>"><?= e($p['status']) ?></span>
+            </div>
+            <?php if ($p['status'] === 'pending' && Auth::can('Admin', 'Manager')): ?>
+            <div class="d-flex gap-1 mb-1">
+              <form method="POST" action="<?= url('incentives/approveIncentive/' . $p['id']) ?>" class="d-flex gap-1">
+                <?= Security::csrfField() ?>
+                <div class="input-group input-group-sm" style="width:7.5rem">
+                  <input type="number" name="rate" class="form-control" step="0.01" min="0.01" max="100" required
+                         value="<?= PaymentIncentive::percent((float) $p['rate_value']) ?>" aria-label="Rate in percent">
+                  <span class="input-group-text">%</span>
+                </div>
+                <button class="btn btn-sm btn-success py-0">Approve</button>
+              </form>
+              <form method="POST" action="<?= url('incentives/rejectIncentive/' . $p['id']) ?>">
+                <?= Security::csrfField() ?>
+                <button class="btn btn-sm btn-outline-danger py-0">Reject</button>
+              </form>
+            </div>
+            <?php endif; ?>
+            <?php endif; ?>
             <?php endforeach; ?>
             <?php if (!$q['taken']): ?>
             <a class="btn btn-sm btn-outline-primary py-0" href="<?= url('deals/create') ?>?quotation=<?= (int) $q['id'] ?>">Log deal</a>
@@ -112,7 +158,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
         <?php endforeach; ?>
         <?php if (!$list['rows']): ?>
         <tr>
-          <td colspan="6" class="text-center text-muted py-4">
+          <td colspan="<?= $payments ? 7 : 6 ?>" class="text-center text-muted py-4">
             <i class="bi bi-inbox fs-4 d-block mb-1"></i>No quotations found.
           </td>
         </tr>
