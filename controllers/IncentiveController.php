@@ -179,7 +179,8 @@ class IncentiveController
     {
         Auth::require('Admin', 'Manager');
         $periods = $this->getAvailablePeriods();
-        render('incentives/calculate', compact('periods'));
+        $waiting = (int)Database::fetch("SELECT COUNT(*) AS n FROM deals WHERE status = 'Pending'")['n'];
+        render('incentives/calculate', compact('periods', 'waiting'));
     }
 
     public function process(mixed $id = null): void

@@ -200,6 +200,10 @@
        href="<?= url('incentives/rules') ?>">
       <i class="bi bi-sliders"></i> Rules
     </a>
+    <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/review') ? 'active' : '' ?>"
+       href="<?= url('review') ?>">
+      <i class="bi bi-clipboard-check"></i> Manager Review
+    </a>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], 'incentives/calculate') ? 'active' : '' ?>"
        href="<?= url('incentives/calculate') ?>">
       <i class="bi bi-calculator"></i> Calculate

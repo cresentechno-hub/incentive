@@ -53,7 +53,7 @@ class DealController
 
         $errors = array_merge(
             $this->validate($_POST),
-            $this->quotationTaken(Security::sanitize($_POST['product_service'] ?? ''))
+            Deal::quotationErrors(Security::sanitize($_POST['product_service'] ?? ''))
         );
 
         if (!empty($errors)) {
@@ -171,7 +171,7 @@ class DealController
         $errors = $this->validate($_POST);
         $quotationNo = Security::sanitize($_POST['product_service'] ?? '');
         if (strcasecmp($quotationNo, (string)$deal['product_service']) !== 0) {
-            $errors = array_merge($errors, $this->quotationTaken($quotationNo, (int)$id));
+            $errors = array_merge($errors, Deal::quotationErrors($quotationNo, (int)$id));
         }
         if (!empty($errors)) {
             $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
@@ -204,19 +204,9 @@ class DealController
         Security::requireCsrf();
 
         $deal = Deal::find((int)$id);
-        $twin = $deal ? Deal::withQuotation((string)$deal['product_service'], (int)$id, ['Approved', 'Paid']) : null;
-        if ($deal && $deal['status'] === 'Pending' && $twin) {
-            DuplicateAlert::blocked("approve deal #$id", (string)$deal['product_service'], (int)$twin['id']);
-            Session::flash('danger', sprintf('Not approved: quotation %s is already on deal #%d (%s). One quotation can be paid once only.', $deal['product_service'], $twin['id'], $twin['status']));
-        } elseif ($deal && $deal['status'] === 'Pending') {
-            Deal::update((int)$id, [
-                'status'      => 'Approved',
-                'approved_by' => Auth::id(),
-                'approved_at' => date('Y-m-d H:i:s'),
-            ]);
-            AuditLog::record('DEAL_APPROVED', 'deals', (int)$id);
-            PaymentIncentive::syncDeal((int)$id);
-            Session::flash('success', 'Deal approved.');
+        if ($deal && $deal['status'] === 'Pending') {
+            $error = Deal::approve((int)$id);
+            Session::flash($error ? 'danger' : 'success', $error ?? 'Deal approved.');
         }
         redirectBack('deals');
     }
@@ -256,21 +246,6 @@ class DealController
             Session::flash('warning', 'This deal is ' . $deal['status'] . ' and can no longer be changed. Ask a Manager if something is wrong.');
             redirect('deals');
         }
-    }
-
-    /** @return string[] an error when another deal already has this quotation. Agents are not told whose it is. */
-    private function quotationTaken(string $quotationNo, int $exceptId = 0): array
-    {
-        if (QuotationAccess::belongsToOtherTeam($quotationNo)) {
-            return ["Quotation No $quotationNo belongs to another team. Ask an Admin if that is wrong."];
-        }
-        $other = Deal::withQuotation($quotationNo, $exceptId);
-        if (!$other) {
-            return [];
-        }
-        DuplicateAlert::blocked($exceptId ? "change deal #$exceptId" : 'log a new deal', $quotationNo, (int)$other['id']);
-        $where = Auth::isAgent() ? 'another deal. Ask a Manager if that is wrong' : 'deal #' . $other['id'];
-        return ["Quotation No $quotationNo is already logged on $where."];
     }
 
     // ─── Validation ──────────────────────────────────────────

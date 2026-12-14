@@ -138,7 +138,7 @@ ok($entry($d2)['status'] === 'approved' && (float) $entry($d2)['earned_amount'] 
 $pay($manager, $q1, $day(70));
 ok($entry($d1)['status'] === 'approved' && (float) $entry($d1)['earned_amount'] === 350.0, 'saving the same date keeps the approval and the %');
 $request($manager, "deals/update/$d1", ['agent_id' => $annie, 'client_name' => 'Client Q-FAST', 'product_service' => 'Q-FAST', 'deal_value' => '20000']);
-ok($entry($d1)['status'] === 'pending' && (float) $entry($d1)['earned_amount'] === 400.0, 'a changed deal value needs a new approval', json_encode($entry($d1)));
+ok($entry($d1)['status'] === 'pending' && (float) $entry($d1)['earned_amount'] === 700.0, 'a changed deal value keeps the rate given to the deal but needs a new approval', json_encode($entry($d1)));
 
 echo "\n== Rules page ==\n";
 $rates = static fn (int $user, array $post) => $request($user, 'incentives/paymentRates', $post);
@@ -205,6 +205,106 @@ foreach ([[$manager, 'quotations'], [$manager, 'quotations?show=approve'], [$man
 ok(!str_contains($body, 'quotations/paymentDate') && !str_contains($body, 'approveIncentive') && !str_contains($body, 'RM 45.00') && str_contains($body, 'Payment incentive:'), 'an Agent sees their own payment incentive and no controls');
 [, $body] = $request($manager, 'quotations?show=approve');
 ok(str_contains($body, 'Q-FAST') && !str_contains($body, 'Q-SLOW'), 'the "to approve" filter lists only those waiting');
+
+echo "\n== Manager Review ==\n";
+$run('migrations/007_deal_incentive_rate.sql');
+$run('migrations/007_deal_incentive_rate.sql');
+$q7 = $mkQ('Q-REV', 50); $d7 = $mkDeal($annie, 'Q-REV', 10000, 'Pending');
+$q8 = $mkQ('Q-REV2', 90); $d8 = $mkDeal($bob, 'Q-REV2', 8000, 'Pending');
+$form = static fn (array $over) => $over + ['agent_id' => 0, 'client_name' => 'Client', 'product_service' => '', 'deal_value' => '1', 'payment_date' => '', 'rate' => '', 'notes' => '', 'action' => 'save'];
+$f7 = static fn (array $o) => $form($o + ['agent_id' => $annie, 'client_name' => 'Client Q-REV', 'product_service' => 'Q-REV', 'deal_value' => '10000']);
+$own = static fn (int $d) => $value("SELECT incentive_rate FROM deals WHERE id=$d");
+$status = static fn (int $d) => $value("SELECT status FROM deals WHERE id=$d");
+
+[$c] = $request($annie, 'review');
+ok($c === 403, 'an Agent cannot open Manager Review', (string) $c);
+[$c] = $request($annie, "review/save/$d7", $f7(['action' => 'approve']));
+ok($c === 403 && $status($d7) === 'Pending', 'nor save from it', (string) $c);
+[$c] = $request($annie, "review/reject/$d7", []);
+ok($c === 403 && $status($d7) === 'Pending', 'nor reject', (string) $c);
+[$c, $body] = $request($manager, 'review');
+ok($c === 200 && str_contains($body, "review/open/$d7") && str_contains($body, "review/open/$d8"), 'Pending deals are listed', (string) $c);
+[$c, $body] = $request($manager, "review/open/$d7");
+ok($c === 200 && str_contains($body, 'Calculate will add') && str_contains($body, 'Standard Commission') && !preg_match('/(Fatal error|Warning:|Uncaught|Deprecated:)/', $body), 'a deal opens with what Calculate would add', (string) $c);
+
+$request($manager, "review/save/$d7", $f7(['deal_value' => '12000', 'payment_date' => $day(20), 'rate' => '3']));
+ok((float) $value("SELECT deal_value FROM deals WHERE id=$d7") === 12000.0 && $value("SELECT payment_date FROM job_quotations WHERE id=$q7") === $day(20), 'Save keeps the correction and the payment date');
+ok((float) $own($d7) === 3.0 && $status($d7) === 'Pending' && $entry($d7) === null, 'and the rate, without approving');
+$request($manager, "review/save/$d7", $f7(['deal_value' => '12000', 'payment_date' => $day(20), 'rate' => '3', 'action' => 'approve']));
+$e = $entry($d7);
+ok($status($d7) === 'Approved' && $e && $e['status'] === 'approved' && (float) $e['rate_value'] === 3.0 && (float) $e['earned_amount'] === 360.0, 'Save & Approve approves deal and incentive at that rate', json_encode($e));
+[, $body] = $request($manager, 'review');
+ok(!str_contains($body, "review/open/$d7\""), 'and it leaves the waiting list');
+
+$request($manager, "review/save/$d7", $f7(['deal_value' => '10000', 'payment_date' => $day(20), 'rate' => '3']));
+ok($entry($d7)['status'] === 'pending' && (float) $entry($d7)['earned_amount'] === 300.0, 'a corrected value keeps the rate but needs approval again');
+$request($manager, "review/save/$d7", $f7(['payment_date' => $day(20), 'rate' => '']));
+ok($own($d7) === null && (float) $entry($d7)['rate_value'] === 2.0, 'an emptied rate goes back to the default', json_encode($entry($d7)));
+$request($manager, "review/save/$d7", $f7(['payment_date' => $day(20), 'rate' => '2']));
+ok($own($d7) === null, 'typing the default stores nothing');
+foreach (['0', '101', 'abc'] as $bad) {
+    $request($manager, "review/save/$d7", $f7(['deal_value' => '999', 'payment_date' => $day(20), 'rate' => $bad]));
+}
+ok((float) $value("SELECT deal_value FROM deals WHERE id=$d7") === 10000.0 && $own($d7) === null, 'a bad rate saves nothing at all');
+$request($manager, "review/save/$d7", $f7(['deal_value' => '999', 'payment_date' => $day(-1)]));
+ok((float) $value("SELECT deal_value FROM deals WHERE id=$d7") === 10000.0, 'nor does a bad date');
+$request($manager, "review/save/$d7", $f7(['payment_date' => $day(20), 'product_service' => 'Q-REV2']));
+ok($value("SELECT product_service FROM deals WHERE id=$d7") === 'Q-REV', 'a quotation already on another deal is refused');
+
+$request($manager, "incentives/approveIncentive/{$entry($d7)['id']}", ['rate' => '4']);
+ok((float) $own($d7) === 4.0, 'a rate approved on the Ledger is remembered on the deal');
+$rates($manager, ['rate_early' => '2.5', 'rate_late' => '0.45']);
+$rates($manager, ['rate_early' => '2', 'rate_late' => '0.45']);
+ok((float) $entry($d7)['rate_value'] === 4.0, 'and a new default does not overwrite it');
+
+$f8 = $form(['agent_id' => $bob, 'client_name' => 'Client Q-REV2', 'product_service' => 'Q-REV2', 'deal_value' => '8000', 'action' => 'approve']);
+$request($manager, "review/save/$d8", $f8);
+ok($status($d8) === 'Approved' && $entry($d8) === null, 'approval without a payment date approves the deal only');
+$request($manager, "review/save/$d8", ['payment_date' => $day(0), 'action' => 'save'] + $f8);
+ok($entry($d8)['status'] === 'pending' && (float) $entry($d8)['earned_amount'] === 36.0, 'the date added later waits for approval', json_encode($entry($d8)));
+$request($manager, "review/reject/$d8", []);
+ok($status($d8) === 'Approved' && $entry($d8)['status'] === 'rejected', 'rejecting on an approved deal rejects the incentive only');
+
+$period = $entry($d7)['payout_period'];
+$request($manager, 'payouts/store', ['payout_period' => $period]);
+$request($manager, "review/save/$d7", $f7(['payment_date' => $day(5), 'rate' => '9']));
+ok((float) $own($d7) === 4.0 && $value("SELECT payment_date FROM job_quotations WHERE id=$q7") === $day(20), 'date and rate are fixed once batched');
+[$c, $body] = $request($manager, "review/open/$d7");
+ok($c === 200 && str_contains($body, 'can no longer be changed'), 'and the screen says so', (string) $c);
+
+$d9 = $mkDeal($annie, '', 500, 'Pending');
+$request($manager, "review/reject/$d9", []);
+ok($status($d9) === 'Rejected', 'a Pending deal can be rejected');
+foreach (['review?show=all', "review/open/$d9", 'incentives/calculate', 'help'] as $path) {
+    [$c, $body] = $request($manager, $path);
+    ok($c === 200 && !preg_match('/(Fatal error|Warning:|Uncaught|Deprecated:)/', $body), "/$path", (string) $c);
+}
+[, $body] = $request($manager, 'review?show=all');
+ok(str_contains($body, '<th>Deal Date</th>') && str_contains($body, '<th>Payment Date</th>') && str_contains($body, date('d M Y', strtotime($day(20)))), 'the list shows deal date and payment date');
+$d11 = $mkDeal($annie, 'Q-DATE', 700, 'Pending');
+$f11 = static fn (array $o) => $form($o + ['agent_id' => $annie, 'client_name' => 'Client Q-DATE', 'product_service' => 'Q-DATE', 'deal_value' => '700']);
+$dealDate = static fn () => $value("SELECT closing_date FROM deals WHERE id=$d11");
+$request($manager, "review/save/$d11", $f11(['closing_date' => $day(40)]));
+ok($dealDate() === $day(40), 'the deal date can be corrected', (string) $dealDate());
+$request($manager, "review/save/$d11", $f11(['closing_date' => $day(-3)]));
+$request($manager, "review/save/$d11", $f11(['closing_date' => '2026-02-30']));
+ok($dealDate() === $day(40), 'not to a future or impossible date');
+[, $body] = $request($manager, 'review?period=' . substr($day(40), 0, 7));
+ok(str_contains($body, "review/open/$d11\""), 'and the month filter follows it');
+ok($status($d2) === 'Paid' || (bool) $server->exec("UPDATE deals SET status='Paid' WHERE id=$d2"), 'a deal that was paid under the ordinary rules');
+[, $body] = $request($manager, "review/open/$d2");
+ok(!str_contains($body, 'Calculate will add'), 'is not shown anything more for Calculate to add');
+foreach (['review' => 'review', 'open' => "review/open/$d1"] as $n => $path) {
+    if (getenv('SNAP')) { file_put_contents("$root/public/_zz_snap_$n.html", $request($manager, $path)[1]); }
+}
+$server->exec('ALTER TABLE deals DROP COLUMN incentive_rate, DROP COLUMN incentive_rate_by, DROP COLUMN incentive_rate_at');
+[$c, $body] = $request($manager, "review/open/$d1");
+ok($c === 200 && !str_contains($body, 'name="rate"') && !preg_match('/(Fatal error|Warning:|Uncaught)/', $body), 'without migration 007 the screen works, with no rate box', (string) $c);
+$q10 = $mkQ('Q-NO007', 30); $d10 = $mkDeal($annie, 'Q-NO007', 1000, 'Pending');
+$pay($manager, $q10, $day(0));
+$request($manager, "deals/approve/$d10", []);
+$request($manager, "incentives/approveIncentive/{$entry($d10)['id']}", ['rate' => '5']);
+ok((float) $entry($d10)['earned_amount'] === 50.0, 'and approving with another % still works');
 
 echo "\n== Before the migration is imported ==\n";
 $server->exec('ALTER TABLE job_quotations DROP COLUMN payment_date, DROP COLUMN payment_set_by, DROP COLUMN payment_set_at');

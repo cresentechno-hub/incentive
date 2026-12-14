@@ -49,27 +49,12 @@ class QuotationController
             redirectBack('quotations');
         }
         $date = trim((string) ($_POST['payment_date'] ?? ''));
-        $today = (string) Database::fetch('SELECT CURDATE() AS d')['d'];     // database clock: PHP may be on UTC
         $no = $q['quotation_no'];
 
-        if ($date !== '' && !Security::validateDate($date)) {
-            Session::flash('danger', "$no: that is not a valid date.");
-        } elseif ($date !== '' && $date > $today) {
-            Session::flash('danger', "$no: the payment date cannot be in the future.");
-        } elseif ($date !== '' && !$q['created_date']) {
-            Session::flash('danger', "$no has no posting date yet. Update the quotations first.");
-        } elseif ($date !== '' && $date < $q['created_date']) {
-            Session::flash('danger', "$no: the payment date is before the posting date " . date('d M Y', strtotime($q['created_date'])) . '.');
-        } elseif (PaymentIncentive::quotationLocked($no)) {
-            Session::flash('danger', "$no: its payment incentive is already in a payout batch or paid, so the date cannot be changed.");
+        if ($error = PaymentIncentive::dateError($q, $date)) {
+            Session::flash('danger', $error);
         } else {
-            JobQuotation::update((int) $q['id'], [
-                'payment_date'   => $date === '' ? null : $date,
-                'payment_set_by' => Auth::id(),
-                'payment_set_at' => date('Y-m-d H:i:s'),
-            ]);
-            AuditLog::record('PAYMENT_DATE_SET', 'job_quotations', (int) $q['id'], ['payment_date' => $q['payment_date']], ['payment_date' => $date ?: null]);
-            PaymentIncentive::syncQuotation($no);
+            PaymentIncentive::saveDate($q, $date);
             Session::flash('success', $date === ''
                 ? "$no: payment date removed."
                 : sprintf('%s: paid after %d day(s). The incentive is listed once its deal is approved, and waits for your approval.', $no, PaymentIncentive::days($q['created_date'], $date)));

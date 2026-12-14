@@ -81,6 +81,33 @@ class IncentiveCalculator
         return $results;
     }
 
+    /** What Run Calculation would still add for this deal. Nothing is written. */
+    public function preview(array $deal): array
+    {
+        // the same deals calculateForPeriod() takes (a Pending one once approved)
+        $open = $deal['status'] === 'Pending'
+            || Database::fetch('SELECT id FROM deals WHERE id = ? AND ' . Deal::OPEN_TO_RULES, [(int)$deal['id']]) !== null;
+        if (!$open) {
+            return [];
+        }
+        $value = (float)$deal['deal_value'];
+        $total = Deal::getAgentPeriodTotal((int)$deal['agent_id'], date('Y-m', strtotime($deal['closing_date'])));
+        if ($deal['status'] === 'Pending') {
+            $total += $value;                                  // as it will be once approved
+        }
+        $out = [];
+        foreach ($this->activeRules as $rule) {
+            if ($rule['rule_type'] === 'payment' || AgentIncentive::existsForDeal((int)$deal['id'], (int)$rule['id'])) {
+                continue;
+            }
+            $earned = $this->applyRule($rule, $value, $total);
+            if ($earned > 0.00) {
+                $out[] = ['name' => $rule['name'], 'amount' => round($earned, 2)];
+            }
+        }
+        return $out;
+    }
+
     /**
      * Process all approved deals for a given period.
      * Returns a summary keyed by agent_id.

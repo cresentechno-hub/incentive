@@ -87,6 +87,19 @@
   </div>
 </div>
 
+<!-- Manager review -->
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h5 class="fw-bold mb-3"><i class="bi bi-clipboard-check me-2 text-primary"></i>Manager Review (before Calculate)</h5>
+    <ul class="small text-muted mb-0">
+      <li><strong>Manager / Admin:</strong> <strong>Manager Review</strong> lists the deals still waiting for you, with their deal date and payment date. Press <strong>Open</strong> on one.</li>
+      <li>There you can correct the deal and its deal date, enter the payment date and set this deal's own payment-date %. Leave the % empty to use the default.</li>
+      <li><strong>Save &amp; Approve</strong> approves the deal and its payment incentive. <strong>Save</strong> keeps it waiting.</li>
+      <li>The same screen shows what <strong>Calculate</strong> will add from the other rules. Run Calculate after the review, for the month of the deal date.</li>
+    </ul>
+  </div>
+</div>
+
 <!-- Payment date incentive -->
 <div class="card shadow-sm mb-4">
   <div class="card-body">

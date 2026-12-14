@@ -30,6 +30,39 @@ class Deal extends BaseModel
         );
     }
 
+    /** @return string[] why this Quotation No cannot go on the deal. Agents are not told whose it is. */
+    public static function quotationErrors(string $quotationNo, int $exceptId = 0): array
+    {
+        if (QuotationAccess::belongsToOtherTeam($quotationNo)) {
+            return ["Quotation No $quotationNo belongs to another team. Ask an Admin if that is wrong."];
+        }
+        $other = self::withQuotation($quotationNo, $exceptId);
+        if (!$other) {
+            return [];
+        }
+        DuplicateAlert::blocked($exceptId ? "change deal #$exceptId" : 'log a new deal', $quotationNo, (int) $other['id']);
+        $where = Auth::isAgent() ? 'another deal. Ask a Manager if that is wrong' : 'deal #' . $other['id'];
+        return ["Quotation No $quotationNo is already logged on $where."];
+    }
+
+    /** Pending -> Approved. Returns why it was not, or null when done. */
+    public static function approve(int $id): ?string
+    {
+        $deal = self::find($id);
+        if (!$deal || $deal['status'] !== 'Pending') {
+            return 'Only a Pending deal can be approved.';
+        }
+        $twin = self::withQuotation((string) $deal['product_service'], $id, ['Approved', 'Paid']);
+        if ($twin) {
+            DuplicateAlert::blocked("approve deal #$id", (string) $deal['product_service'], (int) $twin['id']);
+            return sprintf('Not approved: quotation %s is already on deal #%d (%s). One quotation can be paid once only.', $deal['product_service'], $twin['id'], $twin['status']);
+        }
+        self::update($id, ['status' => 'Approved', 'approved_by' => Auth::id(), 'approved_at' => date('Y-m-d H:i:s')]);
+        AuditLog::record('DEAL_APPROVED', 'deals', $id);
+        PaymentIncentive::syncDeal($id);
+        return null;
+    }
+
     public static function getWithAgent(int $id): ?array
     {
         return Database::fetch(

@@ -16,6 +16,13 @@
   incentive rules. Already-calculated deal+rule combinations are skipped automatically.
 </div>
 
+<?php if ($waiting > 0): ?>
+<div class="alert alert-info py-2 mb-3">
+  <?= $waiting ?> deal(s) are not approved yet and will be left out.
+  <a href="<?= url('review') ?>" class="alert-link">Open Manager Review</a>
+</div>
+<?php endif; ?>
+
 <div class="card shadow-sm">
   <div class="card-body">
     <form method="POST" action="<?= url('incentives/process') ?>">
