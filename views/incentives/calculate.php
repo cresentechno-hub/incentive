@@ -14,6 +14,7 @@
   <i class="bi bi-info-circle me-1"></i>
   <strong>Note:</strong> This evaluates all <em>Approved</em> deals in the selected period against active
   incentive rules. Already-calculated deal+rule combinations are skipped automatically.
+  Each deal gets one tier commission: if the month's sales have moved to another tier, a pending one is replaced.
 </div>
 
 <?php if ($waiting > 0): ?>

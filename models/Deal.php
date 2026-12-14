@@ -114,7 +114,7 @@ class Deal extends BaseModel
         return self::getAllWithAgents($filters);
     }
 
-    /** Sum of approved deal_values for an agent in a given period. */
+    /** The agent's sales of a month, for the tier rules. A deal already paid out is still a sale of that month. */
     public static function getAgentPeriodTotal(int $agentId, string $period): float
     {
         $row = Database::fetch(
@@ -122,7 +122,7 @@ class Deal extends BaseModel
              FROM deals
              WHERE agent_id = ?
                AND DATE_FORMAT(closing_date,'%Y-%m') = ?
-               AND " . self::OPEN_TO_RULES,
+               AND status IN ('Approved','Paid')",
             [$agentId, $period]
         );
         return (float)($row['total'] ?? 0);

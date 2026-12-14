@@ -204,7 +204,7 @@ class IncentiveController
             formatPeriod($period),
             $result['deals_processed'],
             $result['total_earned']
-        ));
+        ) . ($result['replaced'] ? sprintf(' %d outdated tier amount(s) removed.', $result['replaced']) : ''));
         redirect('incentives/ledger');
     }
 

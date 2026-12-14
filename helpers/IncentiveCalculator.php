@@ -8,12 +8,13 @@
  *   flat       — earn a fixed `rate_value` if deal_value is within [min, max] threshold
  *   percentage — earn rate_value% of deal_value if deal_value is within [min, max]
  *   tier       — earn rate_value% of deal_value if agent's total approved period sales
- *                fall within [min_threshold, max_threshold]
+ *                fall within [min_threshold, max_threshold]. One tier per deal: see tierPlan().
  */
 class IncentiveCalculator
 {
     private string $period;
     private array  $activeRules;
+    private int    $replaced = 0;                              // outdated tier entries removed by this run
 
     public function __construct(string $period = null)
     {
@@ -39,10 +40,20 @@ class IncentiveCalculator
         // Cache period total per agent to avoid repeated DB calls
         $periodTotal = $this->getPeriodTotal($agentId, $dealPeriod);
 
+        $tier = $this->tierPlan($deal, $periodTotal);
+        foreach ($tier['drop'] as $old) {
+            AgentIncentive::delete((int)$old['id']);
+            AuditLog::record('TIER_INCENTIVE_REPLACED', 'agent_incentives', (int)$old['id'], $old);
+            $this->replaced++;
+        }
+
         foreach ($this->activeRules as $rule) {
-            // Skip if already calculated for this deal+rule pair
-            if (AgentIncentive::existsForDeal((int)$deal['id'], (int)$rule['id'])) {
-                continue;
+            if ($rule['rule_type'] === 'tier') {
+                if (($tier['add']['id'] ?? null) !== $rule['id']) {
+                    continue;
+                }
+            } elseif (AgentIncentive::existsForDeal((int)$deal['id'], (int)$rule['id'])) {
+                continue;                                      // already calculated for this deal+rule pair
             }
 
             $earned = $this->applyRule($rule, $dealValue, $periodTotal);
@@ -95,17 +106,74 @@ class IncentiveCalculator
         if ($deal['status'] === 'Pending') {
             $total += $value;                                  // as it will be once approved
         }
+        $tier = $this->tierPlan($deal, $total);
         $out = [];
         foreach ($this->activeRules as $rule) {
-            if ($rule['rule_type'] === 'payment' || AgentIncentive::existsForDeal((int)$deal['id'], (int)$rule['id'])) {
+            if ($rule['rule_type'] === 'payment') {
+                continue;
+            }
+            $name = $rule['name'];
+            if ($rule['rule_type'] === 'tier') {
+                if (($tier['add']['id'] ?? null) !== $rule['id']) {
+                    continue;
+                }
+                if ($tier['drop']) {
+                    $name .= ' (replaces ' . $tier['drop'][0]['rule_name'] . ')';
+                }
+            } elseif (AgentIncentive::existsForDeal((int)$deal['id'], (int)$rule['id'])) {
                 continue;
             }
             $earned = $this->applyRule($rule, $value, $total);
             if ($earned > 0.00) {
-                $out[] = ['name' => $rule['name'], 'amount' => round($earned, 2)];
+                $out[] = ['name' => $name, 'amount' => round($earned, 2)];
             }
         }
         return $out;
+    }
+
+    /**
+     * A deal earns ONE tier commission, not one for every tier its agent's monthly sales pass through.
+     * Still pending (not batched): replaced by the tier that fits now. Approved, batched or paid: it stands.
+     *
+     * @return array{add: ?array, drop: array} the tier rule to calculate (if any) and the entries it replaces
+     */
+    private function tierPlan(array $deal, float $periodTotal): array
+    {
+        $target = null;
+        foreach ($this->activeRules as $rule) {               // lowest threshold first, so the highest match wins
+            if ($rule['rule_type'] === 'tier' && $this->applyRule($rule, (float)$deal['deal_value'], $periodTotal) > 0.00) {
+                $target = $rule;
+            }
+        }
+
+        $pending = $decided = [];
+        foreach (Database::fetchAll(
+            "SELECT ai.*, ir.name AS rule_name FROM agent_incentives ai JOIN incentive_rules ir ON ir.id = ai.rule_id
+             WHERE ai.deal_id = ? AND ir.rule_type = 'tier' ORDER BY ai.id",
+            [(int)$deal['id']]
+        ) as $e) {
+            if ($e['status'] === 'pending' && $e['payout_batch_id'] === null) {
+                $pending[] = $e;
+            } else {
+                $decided[] = $e;
+            }
+        }
+
+        if ($decided) {
+            // counted already: a pending one beside it is a second tier. Only rejected: leave things as the Manager did.
+            $counted = array_filter($decided, static fn (array $e): bool => $e['status'] !== 'rejected');
+            return ['add' => null, 'drop' => $counted ? $pending : []];
+        }
+        if ($target === null) {
+            return ['add' => null, 'drop' => []];
+        }
+        foreach ($pending as $i => $e) {
+            if ((int)$e['rule_id'] === (int)$target['id']) {
+                unset($pending[$i]);                           // the right one is there already: drop any others
+                return ['add' => null, 'drop' => array_values($pending)];
+            }
+        }
+        return ['add' => $target, 'drop' => $pending];
     }
 
     /**
@@ -116,6 +184,7 @@ class IncentiveCalculator
     {
         $this->period      = $period;
         $this->activeRules = IncentiveRule::getActive();
+        $this->replaced    = 0;
 
         $deals = Database::fetchAll(
             "SELECT * FROM deals
@@ -146,6 +215,7 @@ class IncentiveCalculator
             'deals_scanned' => count($deals),
             'deals_processed'=> $processed,
             'total_earned'  => round($totalEarned, 2),
+            'replaced'      => $this->replaced,
             'by_agent'      => $summary,
         ];
     }

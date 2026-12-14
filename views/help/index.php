@@ -205,6 +205,7 @@
       <li>Go to <strong>Incentives → Calculate</strong>.</li>
       <li>Select the period (month) to process — quick-select buttons show periods that have approved deals.</li>
       <li>Click <strong>Run Calculation</strong>. The system skips deal + rule combinations that were already calculated, so it is safe to re-run.</li>
+      <li>A deal gets <strong>one</strong> tier commission. If the agent's monthly sales have moved to another tier, a <em>pending</em> tier amount is replaced on the next run; approved or paid ones stay as they are.</li>
       <li>Review the results in the <strong>Ledger</strong>.</li>
     </ol>
     <p class="text-muted small mb-0">
