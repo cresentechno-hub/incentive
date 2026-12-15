@@ -11,7 +11,9 @@ SET NAMES utf8mb4;
 -- ── Roles ────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `roles` (
     `id`          TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    `name`        ENUM('Admin','Manager','Agent','Finance') NOT NULL UNIQUE,
+    `name`        VARCHAR(50) NOT NULL UNIQUE,
+    `description` VARCHAR(255) DEFAULT NULL,
+    `is_system`   TINYINT(1) NOT NULL DEFAULT 0,
     `permissions` JSON,
     `created_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -207,11 +209,11 @@ CREATE TABLE IF NOT EXISTS `audit_log` (
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ── Seed: Roles ──────────────────────────────────────────────
-INSERT INTO `roles` (`id`, `name`, `permissions`) VALUES
-(1, 'Admin',   '{"all": true}'),
-(2, 'Manager', '{"deals": ["read","update"], "agents": ["read"], "payouts": ["read","create"]}'),
-(3, 'Agent',   '{"deals": ["read","create"], "incentives": ["read"]}'),
-(4, 'Finance', '{"quotations": ["read","payment_date"]}');
+INSERT INTO `roles` (`id`, `name`, `description`, `is_system`, `permissions`) VALUES
+(1, 'Admin',   'Full access to everything.', 1, '{"all": true}'),
+(2, 'Manager', 'Approves deals, runs calculations and creates payout batches.', 1, '{"deals": ["read","update"], "agents": ["read"], "payouts": ["read","create"]}'),
+(3, 'Agent',   'Logs own deals and sees own earnings.', 1, '{"deals": ["read","create"], "incentives": ["read"]}'),
+(4, 'Finance', 'Sees quotations and enters the date each client paid.', 0, '{"allow": ["quotations.view", "quotations.payment_date"]}');
 
 -- ── Seed: Incentive Rules ────────────────────────────────────
 -- Rules are seeded without created_by (set via setup.php after users exist)

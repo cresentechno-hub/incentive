@@ -25,7 +25,7 @@
           <td><?= e($a['email']) ?></td>
           <td>
             <span class="badge bg-<?= match($a['role_name']){
-              'Admin'=>'danger','Manager'=>'primary','Finance'=>'success','Agent'=>'secondary', default=>'secondary'
+              'Admin'=>'danger','Manager'=>'primary','Agent'=>'secondary', default=>'success'
             } ?>">
               <?= e($a['role_name']) ?>
             </span>

@@ -9,7 +9,7 @@
 <div class="card shadow-sm mb-4">
   <div class="card-body">
     <h5 class="fw-bold mb-3"><i class="bi bi-shield-check me-2 text-primary"></i>Role Overview</h5>
-    <p class="text-muted small">There are four roles in the system. Each role sees only the pages they need. An Agent sees only their own deals and incentive fees; only Admin and Manager see everyone's. Changing a user's role or setting them Inactive takes effect immediately, even if they are signed in.</p>
+    <p class="text-muted small">Three roles are built in (Admin, Manager, Agent) and Admin can add more under Roles. Each role sees only the pages it needs. An Agent sees only their own deals and incentive fees; only Admin and Manager see everyone's. Changing a user's role or setting them Inactive takes effect immediately, even if they are signed in.</p>
     <div class="table-responsive">
       <table class="table table-bordered table-sm mb-0">
         <thead class="table-light">
@@ -33,12 +33,27 @@
           </tr>
           <tr>
             <td><span class="badge bg-success">Finance</span></td>
-            <td>Enters the client's <strong>payment date</strong> on each quotation. Cannot see deals, agents, incentives or payouts.</td>
+            <td>Added as an example of a role created under <strong>Roles</strong>: sees quotations and enters the client's <strong>payment date</strong>. Cannot see deals, agents, incentives or payouts.</td>
             <td>Quotations, Help</td>
           </tr>
         </tbody>
       </table>
     </div>
+  </div>
+</div>
+
+<!-- ── Roles ─────────────────────────────────────────────── -->
+<div class="card shadow-sm mb-4">
+  <div class="card-body">
+    <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock me-2 text-primary"></i>Roles module <span class="badge bg-danger">Admin</span></h5>
+    <ol class="mb-2">
+      <li>Open <strong>Roles</strong>. Admin, Manager and Agent are built in and cannot be changed or removed.</li>
+      <li>Press <strong>Add Role</strong>, type a name (e.g. Auditor) and tick what the role may open: <em>See quotations</em> and/or <em>Enter payment dates</em>.</li>
+      <li>Give the role to a person under <strong>Agents</strong> (new user, or edit an existing one). They see only the pages you ticked, plus Help.</li>
+      <li>Changing a role's ticks applies to everyone who has it straight away, even if they are signed in.</li>
+      <li>To remove a role, first give its users another role. A role that still has users cannot be removed.</li>
+    </ol>
+    <p class="small text-muted mb-0">Nothing a role is not ticked for can be opened by it: deals, agents, the ledger, payouts, rules and Manager Review stay closed. The payment date can be entered only by Admin and by roles ticked <em>Enter payment dates</em>; a Manager sees it but cannot change it.</p>
   </div>
 </div>
 
@@ -97,7 +112,7 @@
   <div class="card-body">
     <h5 class="fw-bold mb-3"><i class="bi bi-clipboard-check me-2 text-primary"></i>Manager Review (before Calculate)</h5>
     <ul class="small text-muted mb-0">
-      <li><strong>Manager / Admin:</strong> <strong>Manager Review</strong> lists the deals still waiting for you, with their deal date and payment date (entered by Finance). Press <strong>Open</strong> on one.</li>
+      <li><strong>Manager / Admin:</strong> <strong>Manager Review</strong> lists the deals still waiting for you, with their deal date and payment date (entered on Quotations by Finance or Admin). Press <strong>Open</strong> on one.</li>
       <li>There you can correct the deal and its deal date, see the payment date and set this deal's own payment-date %. Leave the % empty to use the default.</li>
       <li><strong>Save &amp; Approve</strong> approves the deal and its payment incentive. <strong>Save</strong> keeps it waiting.</li>
       <li>The same screen shows what <strong>Calculate</strong> will add from the other rules. Run Calculate after the review, for the month of the deal date.</li>
@@ -110,7 +125,7 @@
   <div class="card-body">
     <h5 class="fw-bold mb-3"><i class="bi bi-calendar-check me-2 text-primary"></i>Payment-date incentive</h5>
     <ul class="small text-muted mb-0">
-      <li><strong>Finance / Admin:</strong> on <strong>Quotations</strong>, enter the client's <strong>Payment Date</strong> and save. Nobody else can change it; a Manager sees it.</li>
+      <li><strong>Admin, or a role with payment-date access (e.g. Finance):</strong> on <strong>Quotations</strong>, enter the client's <strong>Payment Date</strong> and save. Nobody else can change it; a Manager sees it.</li>
       <li>Days are counted from the order posting date (the quotation's created date). Up to 60 days earns <strong>2%</strong> of the deal value, later earns <strong>0.45%</strong>. The rates are under <strong>Rules</strong>.</li>
       <li>The entry appears once the deal is approved. Each one must be approved by a Manager, who may change the % for that deal. It is not put into a payout before that.</li>
       <li>After it is in a payout batch or paid, the payment date can no longer be changed.</li>

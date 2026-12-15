@@ -168,7 +168,7 @@
 
   <div class="mt-2">
     <span class="nav-label">Main</span>
-    <?php if (!Auth::isFinance()): ?>
+    <?php if (!Auth::isLimited()): ?>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], 'dashboard') || str_ends_with(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/') ? 'active' : '' ?>"
        href="<?= url('dashboard') ?>">
       <i class="bi bi-speedometer2"></i> Dashboard
@@ -184,19 +184,27 @@
        href="<?= url('teams') ?>">
       <i class="bi bi-diagram-3"></i> Teams
     </a>
+    <?php if (Auth::isAdmin()): ?>
+    <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/roles') ? 'active' : '' ?>"
+       href="<?= url('roles') ?>">
+      <i class="bi bi-shield-lock"></i> Roles
+    </a>
+    <?php endif; ?>
     <?php endif; ?>
 
-    <?php if (!Auth::isFinance()): ?>
+    <?php if (!Auth::isLimited()): ?>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/deals') ? 'active' : '' ?>"
        href="<?= url('deals') ?>">
       <i class="bi bi-briefcase"></i> Deals
     </a>
     <?php endif; ?>
 
+    <?php if (!Auth::isLimited() || Auth::allows('quotations.view')): ?>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/quotations') ? 'active' : '' ?>"
        href="<?= url('quotations') ?>">
       <i class="bi bi-receipt"></i> Quotations
     </a>
+    <?php endif; ?>
 
     <?php if (Auth::can('Admin', 'Manager')): ?>
     <span class="nav-label">Incentives</span>
@@ -213,7 +221,7 @@
       <i class="bi bi-calculator"></i> Calculate
     </a>
     <?php endif; ?>
-    <?php if (!Auth::isFinance()): ?>
+    <?php if (!Auth::isLimited()): ?>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], 'incentives/ledger') ? 'active' : '' ?>"
        href="<?= url('incentives/ledger') ?>">
       <i class="bi bi-journal-text"></i> Ledger

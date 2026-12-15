@@ -33,6 +33,7 @@ $map = [
     'payouts'    => 'PayoutController',
     'quotations' => 'QuotationController',
     'review'     => 'ReviewController',
+    'roles'      => 'RoleController',
     'teams'      => 'TeamController',
     'help'       => 'HelpController',
 ];
@@ -66,10 +67,11 @@ if (!$isPublic && !Auth::check()) {
     redirect('login');
 }
 
-// Finance works on the quotations page only: every other page is refused, so a page added later is closed to them by default.
-if (!$isPublic && Auth::isFinance()) {
+// A role added under Roles may open only the pages its permissions give: every other page is refused,
+// so a page added to the program later is closed to such roles by default.
+if (!$isPublic && Auth::isLimited()) {
     $page = $ctrlSlug . '/' . (method_exists($controller, $action) ? $action : 'index');
-    if (!in_array($page, ['dashboard/index', 'quotations/index', 'quotations/paymentDate', 'help/index', 'logout/logout', 'login/login', 'login/index'], true)) {
+    if (!in_array($page, Auth::limitedPages(), true)) {
         http_response_code(403);
         render('errors/403');
         exit;

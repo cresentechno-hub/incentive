@@ -40,7 +40,7 @@ class User extends BaseModel
     public static function findWithRole(int $id): ?array
     {
         return Database::fetch(
-            "SELECT u.*, r.name AS role_name
+            "SELECT u.*, r.name AS role_name, r.permissions AS role_permissions
              FROM users u
              JOIN roles r ON u.role_id = r.id
              WHERE u.id = ?",

@@ -61,7 +61,7 @@ $othersTotal = array_sum(array_column($others, 'amount'));
               <?php elseif (!$q['created_date']): ?>The quotation has no posting date yet.
               <?php else: ?>Posted <?= e(date('d M Y', strtotime($q['created_date']))) ?><?= $payment['days'] !== null ? ', paid ' . (int) $payment['days'] . ' days later' : '' ?>.
               <?php endif; ?>
-              <?php if ($q && !Auth::isAdmin()): ?>Entered by Finance on the Quotations page.<?php endif; ?>
+              <?php if ($q && !Auth::isAdmin()): ?>Entered on the Quotations page by Admin or a role with payment-date access.<?php endif; ?>
             </div>
           </div>
           <?php if ($canRate): ?>

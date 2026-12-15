@@ -8,8 +8,8 @@ class DashboardController
 
         $period = $_GET['period'] ?? currentPeriod();
 
-        if (Auth::isFinance()) {
-            redirect('quotations');                          // Finance has no dashboard
+        if (Auth::isLimited()) {                             // a role added under Roles has no dashboard
+            redirect(Auth::allows('quotations.view') ? 'quotations' : 'help');
         }
 
         if (Auth::isAdmin() || Auth::isManager()) {

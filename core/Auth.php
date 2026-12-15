@@ -52,7 +52,40 @@ class Auth
     public static function isAdmin(): bool   { return self::is('Admin'); }
     public static function isManager(): bool { return self::is('Manager'); }
     public static function isAgent(): bool   { return self::is('Agent'); }
-    public static function isFinance(): bool { return self::is('Finance'); }
+    /** Any role that is not Admin, Manager or Agent: it can open only what its permissions allow. */
+    public static function isLimited(): bool
+    {
+        $role = self::role();
+        return $role !== '' && !in_array($role, Role::BUILT_IN, true);
+    }
+
+    /**
+     * A feature permission such as 'quotations.payment_date'. Admin has them all; Manager and Agent have none of
+     * these (their access is built in); a limited role has what Admin ticked for it under Roles.
+     */
+    public static function allows(string $permission): bool
+    {
+        if (self::isAdmin()) {
+            return true;
+        }
+        if (!self::isLimited()) {
+            return false;
+        }
+        return in_array($permission, Role::allowed(self::user()['role_permissions'] ?? null), true);
+    }
+
+    /** The only pages a limited role may open: the sign-in pages, Help, and what its permissions give. */
+    public static function limitedPages(): array
+    {
+        $pages = ['dashboard/index', 'help/index', 'logout/logout', 'login/login', 'login/index'];
+        if (self::allows('quotations.view') || self::allows('quotations.payment_date')) {
+            $pages[] = 'quotations/index';
+        }
+        if (self::allows('quotations.payment_date')) {
+            $pages[] = 'quotations/paymentDate';
+        }
+        return $pages;
+    }
 
     public static function can(string ...$roles): bool
     {
@@ -84,9 +117,25 @@ class Auth
         }
 
         if (!empty($roles) && !self::can(...$roles)) {
-            http_response_code(403);
-            render('errors/403');
-            exit;
+            self::deny();
         }
+    }
+
+    /** Require a feature permission (see allows()). Exits with 403 on failure. */
+    public static function requirePermission(string $permission): void
+    {
+        if (!self::check()) {
+            redirect('login');
+        }
+        if (!self::allows($permission)) {
+            self::deny();
+        }
+    }
+
+    private static function deny(): never
+    {
+        http_response_code(403);
+        render('errors/403');
+        exit;
     }
 }

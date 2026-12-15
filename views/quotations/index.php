@@ -1,7 +1,7 @@
 <?php $pageTitle = 'Quotations'; ?>
 <?php
-$canDate = Auth::can('Admin', 'Finance');           // only they may enter a payment date
-$staff = !Auth::isFinance();                         // Finance sees no deals, agents or incentives
+$canDate = Auth::allows('quotations.payment_date');   // Admin, and roles given that permission
+$staff = !Auth::isLimited();                          // a role added under Roles sees no deals, agents or incentives
 $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_query(
     array_filter(['search' => $filters['search'], 'show' => $filters['show'], 'company' => $filters['company']], 'strlen') + ['page' => $p]
 );
@@ -112,12 +112,12 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
                      value="<?= e($q['payment_date'] ?? '') ?>" min="<?= e($q['created_date'] ?? '') ?>" aria-label="Payment date">
               <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Save payment date"><i class="bi bi-check-lg"></i></button>
             </form>
-            <?php elseif ($q['payment_date'] && (Auth::isManager() || $q['deals'])): ?>
+            <?php elseif ($q['payment_date'] && (!Auth::isAgent() || $q['deals'])): ?>
             <?= e(date('d M Y', strtotime($q['payment_date']))) ?>
             <?php else: ?>
             <span class="text-muted">&mdash;</span>
             <?php endif; ?>
-            <?php if ($q['payment_date'] && $q['created_date'] && (Auth::can('Admin', 'Manager', 'Finance') || $q['deals'])): ?>
+            <?php if ($q['payment_date'] && $q['created_date'] && (!Auth::isAgent() || $q['deals'])): ?>
             <div class="small text-muted"><?= PaymentIncentive::days($q['created_date'], $q['payment_date']) ?> days after posting</div>
             <?php endif; ?>
           </td>

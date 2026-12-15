@@ -4,7 +4,7 @@
  * Who may see which Job Order company's quotations.
  *  - A company ticked on one or more teams is private to the people in those teams.
  *  - A company ticked on no team is open to everyone.
- *  - Admin, Manager and Finance always see everything, so this limits Agents only.
+ *  - Everyone but an Agent (Admin, Manager and any role added under Roles) sees everything, so this limits Agents only.
  * Names are compared in PHP (not joined in SQL), so table collations cannot matter.
  */
 class QuotationAccess
@@ -37,7 +37,7 @@ class QuotationAccess
     /** @return string[] companies the signed-in user must NOT see */
     public static function hidden(): array
     {
-        if (Auth::can('Admin', 'Manager', 'Finance') || !self::available()) {
+        if (!Auth::isAgent() || !self::available()) {
             return [];
         }
         $private = array_column(Database::fetchAll('SELECT DISTINCT company FROM team_companies'), 'company');

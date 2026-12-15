@@ -355,7 +355,7 @@ ok($value("SELECT payment_date FROM job_quotations WHERE id=$q12") === $day(0), 
 $request($admin, "review/save/$d7", $f7(['payment_date' => $day(1)]));
 ok($value("SELECT payment_date FROM job_quotations WHERE id=$q7") === $day(1) || $entry($d7)['payout_batch_id'] !== null, 'and in Manager Review');
 [, $body] = $request($manager, "review/open/$d8");
-ok(preg_match('/id="payment_date"[^>]*disabled/', $body) === 1 && str_contains($body, 'Entered by Finance'), 'a Manager sees the payment date but cannot edit it');
+ok(preg_match('/id="payment_date"[^>]*disabled/', $body) === 1 && str_contains($body, 'payment-date access'), 'a Manager sees the payment date but cannot edit it');
 [, $body] = $request($manager, 'quotations');
 ok(!str_contains($body, 'name="payment_date"') && str_contains($body, date('d M Y', strtotime($day(0)))), 'on Quotations too: the date shows, the box does not');
 

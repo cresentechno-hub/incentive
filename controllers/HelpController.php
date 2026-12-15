@@ -4,7 +4,7 @@ class HelpController
 {
     public function index(): void
     {
-        Auth::require('Admin', 'Manager', 'Agent', 'Finance');
+        Auth::require();
         render('help/index', []);
     }
 }
