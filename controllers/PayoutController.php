@@ -4,14 +4,14 @@ class PayoutController
 {
     public function index(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('payouts.view');
         $batches = PayoutBatch::getWithProcessor();
         render('payouts/index', compact('batches'));
     }
 
     public function create(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('payouts.create');
         $periods = Database::fetchAll(
             "SELECT DISTINCT ai.payout_period FROM agent_incentives ai JOIN incentive_rules ir ON ir.id = ai.rule_id
              WHERE ai.payout_batch_id IS NULL AND " . AgentIncentive::BATCHABLE . "
@@ -22,7 +22,7 @@ class PayoutController
 
     public function store(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('payouts.create');
         Security::requireCsrf();
 
         $period = Security::sanitize($_POST['payout_period'] ?? '');
@@ -60,7 +60,7 @@ class PayoutController
 
     public function view(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('payouts.view');
         $batch  = PayoutBatch::getWithDetails((int)$id);
         if (!$batch) { redirect('payouts'); }
 
@@ -72,7 +72,7 @@ class PayoutController
 
     public function complete(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('payouts.complete');
         Security::requireCsrf();
 
         $batch = PayoutBatch::find((int)$id);
@@ -103,7 +103,7 @@ class PayoutController
 
     public function cancel(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('payouts.cancel');
         Security::requireCsrf();
 
         $batch = PayoutBatch::find((int)$id);
@@ -124,7 +124,7 @@ class PayoutController
 
     public function export(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('payouts.export');
 
         $batch = PayoutBatch::getWithDetails((int)$id);
         if (!$batch) { redirect('payouts'); }

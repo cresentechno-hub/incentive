@@ -1,11 +1,11 @@
 <?php
 
-/** Quotations imported from the Job Order system. Everyone can browse (Agents: their teams only); "Update now" is Admin / Manager; the payment date is for Admin and any role given that permission under Roles. */
+/** Quotations imported from the Job Order system. Everyone can browse (Agents: their teams only); "Update now" is Admin / Manager; the payment date is for whoever has that permission (see Roles). */
 class QuotationController
 {
     public function index(mixed $id = null): void
     {
-        Auth::require();
+        Auth::requirePermission('quotations.view');
 
         $filters = [
             'search' => Security::sanitize($_GET['search'] ?? ''),
@@ -20,12 +20,13 @@ class QuotationController
 
         // "taken" counts everybody's deals; an Agent is then only shown their own, never whose the others are
         foreach ($list['rows'] as &$row) {
-            if (Auth::isLimited()) {
-                $row['deals'] = [];                          // such a role sees quotations, not who logged them or what they earn
-            }
             $row['taken'] = (bool) array_filter($row['deals'], static fn (array $d): bool => $d['status'] !== 'Rejected');
-            if (Auth::isAgent()) {
+            if (Auth::allows('deals.view_all')) {
+                // everybody's deals
+            } elseif (Auth::allows('deals.view_own')) {
                 $row['deals'] = array_values(array_filter($row['deals'], static fn (array $d): bool => (int) $d['agent_id'] === (int) Auth::id()));
+            } else {
+                $row['deals'] = [];                          // without deal permissions: quotations only, never who logged them or what they earn
             }
         }
         unset($row);
@@ -61,14 +62,14 @@ class QuotationController
             Session::flash('success', $date === ''
                 ? "$no: payment date removed."
                 : sprintf('%s: paid after %d day(s). Saved.', $no, PaymentIncentive::days($q['created_date'], $date))
-                    . (Auth::isLimited() ? '' : ' The incentive is listed once its deal is approved, and waits for a Manager to approve it.'));
+                    . (!Auth::allows('ledger.approve') ? '' : ' The incentive is listed once its deal is approved, and waits for a Manager to approve it.'));
         }
         redirectBack('quotations');
     }
 
     public function sync(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('quotations.sync');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             redirect('quotations');
         }

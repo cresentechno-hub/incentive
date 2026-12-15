@@ -1,10 +1,12 @@
-﻿<?php $pageTitle = 'Payout Batches'; ?>
+<?php $pageTitle = 'Payout Batches'; ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4 class="fw-bold mb-0">Payout Batches</h4>
+  <?php if (Auth::allows('payouts.create')): ?>
   <a href="<?= url('payouts/create') ?>" class="btn btn-primary">
     <i class="bi bi-plus-circle me-1"></i> New Batch
   </a>
+  <?php endif; ?>
 </div>
 
 <div class="card shadow-sm">
@@ -39,17 +41,21 @@
                  class="btn btn-sm btn-outline-primary py-0 px-2" title="View">
                 <i class="bi bi-eye"></i>
               </a>
+              <?php if (Auth::allows('payouts.export')): ?>
               <a href="<?= url('payouts/export/' . $b['id']) ?>"
                  class="btn btn-sm btn-outline-secondary py-0 px-2" title="Export CSV">
                 <i class="bi bi-download"></i>
               </a>
-              <?php if ($b['status'] === 'draft' && Auth::isAdmin()): ?>
+              <?php endif; ?>
+              <?php if ($b['status'] === 'draft' && Auth::allows('payouts.complete')): ?>
               <form method="POST" action="<?= url('payouts/complete/' . $b['id']) ?>">
                 <?= Security::csrfField() ?>
                 <button class="btn btn-sm btn-success py-0 px-2" title="Complete">
                   <i class="bi bi-check-circle"></i>
                 </button>
               </form>
+              <?php endif; ?>
+              <?php if ($b['status'] === 'draft' && Auth::allows('payouts.cancel')): ?>
               <form method="POST" action="<?= url('payouts/cancel/' . $b['id']) ?>">
                 <?= Security::csrfField() ?>
                 <button class="btn btn-sm btn-outline-danger py-0 px-2" title="Cancel">

@@ -9,7 +9,7 @@ class ReviewController
 
     public function index(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('review.view');
 
         $filters = [
             'show'     => ($_GET['show'] ?? '') === 'all' ? 'all' : 'todo',
@@ -51,7 +51,7 @@ class ReviewController
 
     public function open(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('review.view');
         $deal = Deal::getWithAgent((int) $id);
         if (!$deal) {
             redirect('review');
@@ -62,7 +62,7 @@ class ReviewController
     /** "Save" or "Save & Approve". Everything is checked before anything is written. */
     public function save(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('review.edit');
         $deal = Deal::getWithAgent((int) $id);
         if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !$deal) {
             redirect('review');
@@ -112,7 +112,7 @@ class ReviewController
 
         // The date box belongs to the quotation that was on screen, so it is ignored when the number is changed.
         $q = $newQuotation ? null : PaymentIncentive::quotationFor((string) $deal['product_service']);
-        $dateChanged = $q && !$locked && Auth::isAdmin() && $date !== (string) ($q['payment_date'] ?? '');   // Finance / Admin enter it; a Manager only sees it
+        $dateChanged = $q && !$locked && Auth::allows('quotations.payment_date') && $date !== (string) ($q['payment_date'] ?? '');   // whoever may enter payment dates; others only see it
         if ($dateChanged && ($error = PaymentIncentive::dateError($q, $date))) {
             $errors[] = $error;
         }
@@ -153,6 +153,10 @@ class ReviewController
             Session::flash('warning', 'The quotation number changed: check the payment date of the new quotation.');
         }
 
+        if (($_POST['action'] ?? '') === 'approve' && !Auth::allows('review.approve')) {
+            Session::flash('warning', "Deal #$dealId saved. You may not approve deals.");
+            redirect('review/open/' . $dealId);
+        }
         if (($_POST['action'] ?? '') !== 'approve' || $newQuotation) {
             Session::flash('success', "Deal #$dealId saved.");
             redirect('review/open/' . $dealId);
@@ -177,7 +181,7 @@ class ReviewController
     /** A Pending deal is rejected; on an approved deal only its payment incentive is. */
     public function reject(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('review.approve');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             redirect('review');
         }

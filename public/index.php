@@ -67,11 +67,11 @@ if (!$isPublic && !Auth::check()) {
     redirect('login');
 }
 
-// A role added under Roles may open only the pages its permissions give: every other page is refused,
-// so a page added to the program later is closed to such roles by default.
-if (!$isPublic && Auth::isLimited()) {
+// Everyone but Admin may open only the pages their permissions give (see Role::PAGES): every other page is refused,
+// so a page added to the program later stays closed until it is listed there.
+if (!$isPublic && !Auth::isAdmin()) {
     $page = $ctrlSlug . '/' . (method_exists($controller, $action) ? $action : 'index');
-    if (!in_array($page, Auth::limitedPages(), true)) {
+    if (!Role::pageAllowed($page)) {
         http_response_code(403);
         render('errors/403');
         exit;

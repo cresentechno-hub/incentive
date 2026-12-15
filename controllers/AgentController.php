@@ -4,7 +4,7 @@ class AgentController
 {
     public function index(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('agents.view');
         $agents = User::getAllWithRoles();
         $period = Security::sanitize($_GET['period'] ?? currentPeriod());
         $teamNames = Team::namesByUser();
@@ -13,7 +13,7 @@ class AgentController
 
     public function view(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('agents.view');
         $agent   = User::findWithRole((int)$id);
         if (!$agent) { redirect('agents'); }
 

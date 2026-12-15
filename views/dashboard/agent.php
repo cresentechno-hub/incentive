@@ -59,15 +59,21 @@
         <h6 class="fw-semibold mb-0">Quick Actions</h6>
       </div>
       <div class="card-body d-flex flex-column gap-2">
+        <?php if (Auth::allows('deals.create')): ?>
         <a href="<?= url('deals/create') ?>" class="btn btn-primary">
           <i class="bi bi-plus-circle me-1"></i> Log New Deal
         </a>
+        <?php endif; ?>
+        <?php if (Auth::allowsAny('deals.view_own', 'deals.view_all')): ?>
         <a href="<?= url('deals') ?>" class="btn btn-outline-secondary">
           <i class="bi bi-briefcase me-1"></i> All My Deals
         </a>
+        <?php endif; ?>
+        <?php if (Auth::allowsAny('ledger.own', 'ledger.all')): ?>
         <a href="<?= url('incentives/ledger') ?>" class="btn btn-outline-secondary">
           <i class="bi bi-journal-text me-1"></i> My Incentives
         </a>
+        <?php endif; ?>
       </div>
     </div>
   </div>
@@ -77,9 +83,11 @@
 <div class="card shadow-sm mb-4">
   <div class="card-header border-0 bg-transparent pt-3 d-flex justify-content-between align-items-center">
     <h6 class="fw-semibold mb-0">My Deals — <?= formatPeriod($period) ?></h6>
+    <?php if (Auth::allows('deals.create')): ?>
     <a href="<?= url('deals/create') ?>" class="btn btn-sm btn-primary">
       <i class="bi bi-plus me-1"></i> Log Deal
     </a>
+    <?php endif; ?>
   </div>
   <div class="card-body p-0">
     <div class="table-responsive">
@@ -109,7 +117,9 @@
 <div class="card shadow-sm">
   <div class="card-header border-0 bg-transparent pt-3 d-flex justify-content-between align-items-center">
     <h6 class="fw-semibold mb-0">My Incentives — <?= formatPeriod($period) ?></h6>
+    <?php if (Auth::allowsAny('ledger.own', 'ledger.all')): ?>
     <a href="<?= url('incentives/ledger') ?>" class="btn btn-sm btn-outline-primary">Full Ledger</a>
+    <?php endif; ?>
   </div>
   <div class="card-body p-0">
     <div class="table-responsive">

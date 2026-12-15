@@ -52,44 +52,54 @@ class Auth
     public static function isAdmin(): bool   { return self::is('Admin'); }
     public static function isManager(): bool { return self::is('Manager'); }
     public static function isAgent(): bool   { return self::is('Agent'); }
-    /** Any role that is not Admin, Manager or Agent: it can open only what its permissions allow. */
-    public static function isLimited(): bool
+
+    /** Is the person in one of these roles (by name)? Prefer allows(): what a person may do is a permission, not a name. */
+    public static function can(string ...$roles): bool
     {
-        $role = self::role();
-        return $role !== '' && !in_array($role, Role::BUILT_IN, true);
+        return in_array(self::role(), $roles, true);
     }
 
     /**
-     * A feature permission such as 'quotations.payment_date'. Admin has them all; Manager and Agent have none of
-     * these (their access is built in); a limited role has what Admin ticked for it under Roles.
+     * May the person do this (a key of Role::MODULES, e.g. 'deals.approve')? Admin may do everything; Manager and Agent
+     * have the fixed sets in Role; any other role has what an Admin ticked for it under Roles.
      */
     public static function allows(string $permission): bool
     {
         if (self::isAdmin()) {
             return true;
         }
-        if (!self::isLimited()) {
+        $role = self::role();
+        if ($role === '') {
             return false;
         }
-        return in_array($permission, Role::allowed(self::user()['role_permissions'] ?? null), true);
+        return in_array($permission, Role::permissionsOf($role, self::user()['role_permissions'] ?? null), true);
     }
 
-    /** The only pages a limited role may open: the sign-in pages, Help, and what its permissions give. */
-    public static function limitedPages(): array
+    /** Does the person hold at least one of these? */
+    public static function allowsAny(string ...$permissions): bool
     {
-        $pages = ['dashboard/index', 'help/index', 'logout/logout', 'login/login', 'login/index'];
-        if (self::allows('quotations.view') || self::allows('quotations.payment_date')) {
-            $pages[] = 'quotations/index';
+        foreach ($permissions as $permission) {
+            if (self::allows($permission)) {
+                return true;
+            }
         }
-        if (self::allows('quotations.payment_date')) {
-            $pages[] = 'quotations/paymentDate';
-        }
-        return $pages;
+        return false;
     }
 
-    public static function can(string ...$roles): bool
+    /** Where to send a person who has no dashboard: the first page they may open. */
+    public static function firstPage(): string
     {
-        return in_array(self::role(), $roles, true);
+        foreach ([
+            'deals' => ['deals.view_own', 'deals.view_all'], 'quotations' => ['quotations.view'],
+            'incentives/ledger' => ['ledger.own', 'ledger.all'], 'review' => ['review.view'],
+            'incentives/rules' => ['rules.view'], 'incentives/calculate' => ['calculate.run'],
+            'payouts' => ['payouts.view'], 'agents' => ['agents.view'], 'teams' => ['teams.view'],
+        ] as $page => $permissions) {
+            if (self::allowsAny(...$permissions)) {
+                return $page;
+            }
+        }
+        return 'help';
     }
 
     public static function login(array $user): void
@@ -107,7 +117,7 @@ class Auth
     }
 
     /**
-     * Require authentication and optionally enforce allowed roles.
+     * Require authentication and optionally enforce allowed roles (by name; prefer requirePermission()).
      * Exits on failure.
      */
     public static function require(string ...$roles): void
@@ -121,13 +131,13 @@ class Auth
         }
     }
 
-    /** Require a feature permission (see allows()). Exits with 403 on failure. */
-    public static function requirePermission(string $permission): void
+    /** Require signed in AND at least one of these permissions. Exits with 403 on failure. */
+    public static function requirePermission(string ...$permissions): void
     {
         if (!self::check()) {
             redirect('login');
         }
-        if (!self::allows($permission)) {
+        if (!self::allowsAny(...$permissions)) {
             self::deny();
         }
     }

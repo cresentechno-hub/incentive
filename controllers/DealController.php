@@ -4,7 +4,7 @@ class DealController
 {
     public function index(mixed $id = null): void
     {
-        Auth::require();
+        Auth::requirePermission('deals.view_own', 'deals.view_all');
 
         $filters = [
             'status'   => Security::sanitize($_GET['status']   ?? ''),
@@ -13,13 +13,13 @@ class DealController
             'agent_id' => Security::int($_GET['agent_id']       ?? 0),
         ];
 
-        // Agents only see their own deals
-        if (Auth::isAgent()) {
+        // without "see everyone's deals" only the person's own are shown
+        if (!Auth::allows('deals.view_all')) {
             $filters['agent_id'] = Auth::id();
         }
 
         $deals  = Deal::getAllWithAgents($filters);
-        $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
+        $agents = Auth::allows('deals.view_all') ? User::getAgents() : [];
         $quotations = JobQuotation::forDeals($deals);   // invoice no etc. from the daily Job Order import
 
         render('deals/index', compact('deals', 'filters', 'agents', 'quotations'));
@@ -27,8 +27,8 @@ class DealController
 
     public function create(mixed $id = null): void
     {
-        Auth::require();
-        $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
+        Auth::requirePermission('deals.create');
+        $agents = Auth::allows('deals.assign') ? User::getAgents() : [];
 
         // "Log deal" on the Quotations page: start the form with that quotation filled in.
         $deal = null;
@@ -48,7 +48,7 @@ class DealController
 
     public function store(mixed $id = null): void
     {
-        Auth::require();
+        Auth::requirePermission('deals.create');
         Security::requireCsrf();
 
         $errors = array_merge(
@@ -57,14 +57,14 @@ class DealController
         );
 
         if (!empty($errors)) {
-            $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
+            $agents = Auth::allows('deals.assign') ? User::getAgents() : [];
             render('deals/form', ['deal' => $_POST, 'agents' => $agents, 'errors' => $errors]);
             return;
         }
 
-        $agentId = Auth::isAgent()
-            ? Auth::id()
-            : Security::int($_POST['agent_id'] ?? 0);
+        $agentId = Auth::allows('deals.assign')
+            ? Security::int($_POST['agent_id'] ?? 0)
+            : Auth::id();
 
         $dealId = Deal::insert([
             'agent_id'        => $agentId,
@@ -91,7 +91,7 @@ class DealController
      */
     public function quotations(mixed $id = null): void
     {
-        Auth::require();
+        Auth::requirePermission('deals.create', 'deals.edit_own', 'deals.edit_all');
         header('Content-Type: application/json');
         header('Cache-Control: no-store');
 
@@ -138,30 +138,30 @@ class DealController
 
     public function edit(mixed $id = null): void
     {
-        Auth::require();
+        Auth::requirePermission('deals.edit_own', 'deals.edit_all');
         $deal = Deal::getWithAgent((int)$id);
         if (!$deal) { redirect('deals'); }
 
-        if (Auth::isAgent() && (int)$deal['agent_id'] !== Auth::id()) {
+        if (!Deal::canEdit($deal)) {
             http_response_code(403);
             render('errors/403');
             return;
         }
         $this->refuseIfLocked($deal);
 
-        $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
+        $agents = Auth::allows('deals.assign') ? User::getAgents() : [];
         render('deals/form', compact('deal', 'agents'));
     }
 
     public function update(mixed $id = null): void
     {
-        Auth::require();
+        Auth::requirePermission('deals.edit_own', 'deals.edit_all');
         Security::requireCsrf();
 
         $deal = Deal::getWithAgent((int)$id);
         if (!$deal) { redirect('deals'); }
 
-        if (Auth::isAgent() && (int)$deal['agent_id'] !== Auth::id()) {
+        if (!Deal::canEdit($deal)) {
             http_response_code(403);
             render('errors/403');
             return;
@@ -174,7 +174,7 @@ class DealController
             $errors = array_merge($errors, Deal::quotationErrors($quotationNo, (int)$id));
         }
         if (!empty($errors)) {
-            $agents = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
+            $agents = Auth::allows('deals.assign') ? User::getAgents() : [];
             render('deals/form', ['deal' => array_merge($deal, $_POST), 'agents' => $agents, 'errors' => $errors]);
             return;
         }
@@ -186,7 +186,7 @@ class DealController
             'deal_value'      => Security::float($_POST['deal_value']),
             'notes'           => Security::sanitize($_POST['notes'] ?? ''),
         ];
-        if (Auth::can('Admin', 'Manager')) {
+        if (Auth::allows('deals.assign')) {
             $updates['agent_id'] = Security::int($_POST['agent_id'] ?? $deal['agent_id']);
         }
 
@@ -200,7 +200,7 @@ class DealController
 
     public function approve(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('deals.approve');
         Security::requireCsrf();
 
         $deal = Deal::find((int)$id);
@@ -213,7 +213,7 @@ class DealController
 
     public function reject(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('deals.approve');
         Security::requireCsrf();
 
         $deal = Deal::find((int)$id);
@@ -227,7 +227,7 @@ class DealController
 
     public function delete(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('deals.delete');
         Security::requireCsrf();
 
         $deal = Deal::find((int)$id);

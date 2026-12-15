@@ -89,7 +89,9 @@
     <div class="card shadow-sm">
       <div class="card-header border-0 bg-transparent pt-3 d-flex justify-content-between align-items-center">
         <h6 class="fw-semibold mb-0">Recent Deals</h6>
+        <?php if (Auth::allowsAny('deals.view_own', 'deals.view_all')): ?>
         <a href="<?= url('deals') ?>" class="btn btn-sm btn-outline-primary">View All</a>
+        <?php endif; ?>
       </div>
       <div class="card-body p-0">
         <div class="table-responsive">

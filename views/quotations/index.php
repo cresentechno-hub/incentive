@@ -1,7 +1,9 @@
 <?php $pageTitle = 'Quotations'; ?>
 <?php
 $canDate = Auth::allows('quotations.payment_date');   // Admin, and roles given that permission
-$staff = !Auth::isLimited();                          // a role added under Roles sees no deals, agents or incentives
+$staff = Auth::allowsAny('deals.view_own', 'deals.view_all');   // the Deal column (and its filters) need a deals permission
+$seeIncentive = Auth::allowsAny('ledger.own', 'ledger.all');
+$seeDates = Auth::allowsAny('quotations.payment_date', 'quotations.all_teams', 'deals.view_all');   // otherwise only on quotations of the person's own deals
 $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_query(
     array_filter(['search' => $filters['search'], 'show' => $filters['show'], 'company' => $filters['company']], 'strlen') + ['page' => $p]
 );
@@ -9,7 +11,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
 
 <div class="d-flex justify-content-between align-items-center mb-3 gap-2 flex-wrap">
   <h4 class="fw-bold mb-0">Quotations <span class="text-muted fs-6">from the Job Order system</span></h4>
-  <?php if ($ready && $configured && Auth::can('Admin', 'Manager')): ?>
+  <?php if ($ready && $configured && Auth::allows('quotations.sync')): ?>
   <form method="POST" action="<?= url('quotations/sync') ?>">
     <?= Security::csrfField() ?>
     <button class="btn btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i> Update now</button>
@@ -31,7 +33,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
   <?php $old = strtotime($s['last_sync']) < time() - 2 * 86400; ?>
   <span class="me-3 <?= $old ? 'text-danger' : '' ?>">
     <strong><?= e($s['company']) ?></strong> <?= e(date('d M Y H:i', strtotime($s['last_sync']))) ?>
-    (<?= (int) $s['n'] ?>)<?= $old && Auth::can('Admin', 'Manager') ? ' - more than 2 days ago, check the daily job' : '' ?>
+    (<?= (int) $s['n'] ?>)<?= $old && Auth::allows('quotations.sync') ? ' - more than 2 days ago, check the daily job' : '' ?>
   </span>
   <?php endforeach; ?>
 </p>
@@ -59,7 +61,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
           <option value="open"   <?= $filters['show'] === 'open' ? 'selected' : '' ?>>No deal yet</option>
           <option value="logged" <?= $filters['show'] === 'logged' ? 'selected' : '' ?>>Has a deal</option>
           <?php endif; ?>
-          <?php if ($payments && Auth::can('Admin', 'Manager')): ?>
+          <?php if ($payments && Auth::allows('ledger.approve')): ?>
           <option value="approve" <?= $filters['show'] === 'approve' ? 'selected' : '' ?>>Payment incentive to approve</option>
           <?php endif; ?>
         </select>
@@ -112,12 +114,12 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
                      value="<?= e($q['payment_date'] ?? '') ?>" min="<?= e($q['created_date'] ?? '') ?>" aria-label="Payment date">
               <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Save payment date"><i class="bi bi-check-lg"></i></button>
             </form>
-            <?php elseif ($q['payment_date'] && (!Auth::isAgent() || $q['deals'])): ?>
+            <?php elseif ($q['payment_date'] && ($seeDates || $q['deals'])): ?>
             <?= e(date('d M Y', strtotime($q['payment_date']))) ?>
             <?php else: ?>
             <span class="text-muted">&mdash;</span>
             <?php endif; ?>
-            <?php if ($q['payment_date'] && $q['created_date'] && (!Auth::isAgent() || $q['deals'])): ?>
+            <?php if ($q['payment_date'] && $q['created_date'] && ($seeDates || $q['deals'])): ?>
             <div class="small text-muted"><?= PaymentIncentive::days($q['created_date'], $q['payment_date']) ?> days after posting</div>
             <?php endif; ?>
           </td>
@@ -126,15 +128,19 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
           <td>
             <?php foreach ($q['deals'] as $d): ?>
             <div class="text-nowrap">
+              <?php if (Deal::canEdit($d)): ?>
               <a href="<?= url('deals/edit/' . $d['id']) ?>">#<?= (int) $d['id'] ?> <?= e($d['agent_name']) ?></a>
+              <?php else: ?>
+              #<?= (int) $d['id'] ?> <?= e($d['agent_name']) ?>
+              <?php endif; ?>
               <span class="badge bg-<?= statusBadge($d['status']) ?>"><?= e($d['status']) ?></span>
             </div>
-            <?php if ($p = $d['payment']): ?>
+            <?php if ($seeIncentive && ($p = $d['payment'])): ?>
             <div class="small text-nowrap mb-1">
               Payment incentive: <?= PaymentIncentive::percent((float) $p['rate_value']) ?>% = <strong><?= money((float) $p['earned_amount']) ?></strong>
               <span class="badge bg-<?= statusBadge($p['status']) ?>"><?= e($p['status']) ?></span>
             </div>
-            <?php if ($p['status'] === 'pending' && Auth::can('Admin', 'Manager')): ?>
+            <?php if ($p['status'] === 'pending' && Auth::allows('ledger.approve')): ?>
             <div class="d-flex gap-1 mb-1">
               <form method="POST" action="<?= url('incentives/approveIncentive/' . $p['id']) ?>" class="d-flex gap-1">
                 <?= Security::csrfField() ?>
@@ -153,9 +159,9 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
             <?php endif; ?>
             <?php endif; ?>
             <?php endforeach; ?>
-            <?php if (!$q['taken']): ?>
+            <?php if (!$q['taken'] && Auth::allows('deals.create')): ?>
             <a class="btn btn-sm btn-outline-primary py-0" href="<?= url('deals/create') ?>?quotation=<?= (int) $q['id'] ?>">Log deal</a>
-            <?php elseif (!array_filter($q['deals'], static fn ($d) => $d['status'] !== 'Rejected')): ?>
+            <?php elseif ($q['taken'] && !array_filter($q['deals'], static fn ($d) => $d['status'] !== 'Rejected')): ?>
             <span class="badge bg-secondary">Already logged</span>
             <?php endif; ?>
           </td>

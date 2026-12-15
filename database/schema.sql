@@ -213,7 +213,7 @@ INSERT INTO `roles` (`id`, `name`, `description`, `is_system`, `permissions`) VA
 (1, 'Admin',   'Full access to everything.', 1, '{"all": true}'),
 (2, 'Manager', 'Approves deals, runs calculations and creates payout batches.', 1, '{"deals": ["read","update"], "agents": ["read"], "payouts": ["read","create"]}'),
 (3, 'Agent',   'Logs own deals and sees own earnings.', 1, '{"deals": ["read","create"], "incentives": ["read"]}'),
-(4, 'Finance', 'Sees quotations and enters the date each client paid.', 0, '{"allow": ["quotations.view", "quotations.payment_date"]}');
+(4, 'Finance', 'Sees quotations and enters the date each client paid.', 0, '{"allow": ["quotations.view", "quotations.all_teams", "quotations.payment_date"]}');
 
 -- ── Seed: Incentive Rules ────────────────────────────────────
 -- Rules are seeded without created_by (set via setup.php after users exist)

@@ -11,10 +11,16 @@ class Deal extends BaseModel
         SELECT 1 FROM agent_incentives x JOIN incentive_rules r ON r.id = x.rule_id
         WHERE x.deal_id = deals.id AND r.rule_type <> 'payment')))";
 
-    /** An Agent may not change a deal once it is Approved or Paid: its value decides their own fee. */
+    /** Without "edit any deal" a person may not change a deal once it is Approved or Paid: its value decides the fee. */
     public static function lockedForUser(array $deal): bool
     {
-        return Auth::isAgent() && in_array($deal['status'], ['Approved', 'Paid'], true);
+        return !Auth::allows('deals.edit_all') && in_array($deal['status'], ['Approved', 'Paid'], true);
+    }
+
+    /** May this person open this deal for editing (still subject to lockedForUser)? */
+    public static function canEdit(array $deal): bool
+    {
+        return Auth::allows('deals.edit_all') || (Auth::allows('deals.edit_own') && (int) $deal['agent_id'] === (int) Auth::id());
     }
 
     /** Another deal that already carries this Quotation No (one quotation = one deal = one fee), or null. */
@@ -41,7 +47,7 @@ class Deal extends BaseModel
             return [];
         }
         DuplicateAlert::blocked($exceptId ? "change deal #$exceptId" : 'log a new deal', $quotationNo, (int) $other['id']);
-        $where = Auth::isAgent() ? 'another deal. Ask a Manager if that is wrong' : 'deal #' . $other['id'];
+        $where = !Auth::allows('deals.view_all') ? 'another deal. Ask a Manager if that is wrong' : 'deal #' . $other['id'];
         return ["Quotation No $quotationNo is already logged on $where."];
     }
 

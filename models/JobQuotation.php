@@ -84,7 +84,7 @@ class JobQuotation extends BaseModel
             $where[] = 'NOT ' . $hasDeal;
         } elseif (($filters['show'] ?? '') === 'logged') {
             $where[] = $hasDeal;
-        } elseif (($filters['show'] ?? '') === 'approve' && PaymentIncentive::available() && Auth::can('Admin', 'Manager')) {
+        } elseif (($filters['show'] ?? '') === 'approve' && PaymentIncentive::available() && Auth::allows('ledger.approve')) {
             $where[] = "EXISTS (SELECT 1 FROM deals d JOIN agent_incentives ai ON ai.deal_id = d.id
                         JOIN incentive_rules ir ON ir.id = ai.rule_id WHERE " . self::LINK . "
                         AND ir.rule_type = 'payment' AND ai.status = 'pending' AND ai.payout_batch_id IS NULL)";

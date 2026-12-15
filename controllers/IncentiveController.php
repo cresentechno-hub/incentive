@@ -11,16 +11,16 @@ class IncentiveController
 
     public function rules(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('rules.view');
         $rules = IncentiveRule::getAllWithCreator();
         $paymentRules = PaymentIncentive::available() ? PaymentIncentive::rules() : [];
         render('incentives/rules', compact('rules', 'paymentRules'));
     }
 
-    /** The % of the two payment-date rules (Admin and Manager); the number of days and on/off are Admin only. */
+    /** The % of the two payment-date rules; the number of days and on/off need "Edit rules". */
     public function paymentRates(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('rules.payment_rates');
         Security::requireCsrf();
 
         $rules = PaymentIncentive::available() ? PaymentIncentive::rules() : [];
@@ -38,7 +38,7 @@ class IncentiveController
         }
         $days = (int)$early['max_threshold'];
         $active = (int)$early['is_active'];
-        if (Auth::isAdmin()) {
+        if (Auth::allows('rules.edit')) {
             $days = Security::int($_POST['days'] ?? $days);
             $active = isset($_POST['is_active']) ? 1 : 0;
             if ($days < 1 || $days > 3650) {
@@ -66,13 +66,13 @@ class IncentiveController
 
     public function createRule(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('rules.create');
         render('incentives/rule_form', ['rule' => null]);
     }
 
     public function storeRule(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('rules.create');
         Security::requireCsrf();
 
         $errors = $this->validateRule($_POST);
@@ -106,7 +106,7 @@ class IncentiveController
 
     public function editRule(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('rules.edit');
         $rule = IncentiveRule::find((int)$id);
         if (!$rule || $rule['rule_type'] === 'payment') { redirect('incentives/rules'); }
         render('incentives/rule_form', compact('rule'));
@@ -114,7 +114,7 @@ class IncentiveController
 
     public function updateRule(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('rules.edit');
         Security::requireCsrf();
 
         $rule = IncentiveRule::find((int)$id);
@@ -151,7 +151,7 @@ class IncentiveController
 
     public function deleteRule(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('rules.delete');
         Security::requireCsrf();
 
         $rule = IncentiveRule::find((int)$id);
@@ -177,7 +177,7 @@ class IncentiveController
 
     public function calculate(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('calculate.run');
         $periods = $this->getAvailablePeriods();
         $waiting = (int)Database::fetch("SELECT COUNT(*) AS n FROM deals WHERE status = 'Pending'")['n'];
         render('incentives/calculate', compact('periods', 'waiting'));
@@ -185,7 +185,7 @@ class IncentiveController
 
     public function process(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('calculate.run');
         Security::requireCsrf();
 
         $period = Security::sanitize($_POST['period'] ?? currentPeriod());
@@ -212,16 +212,16 @@ class IncentiveController
 
     public function ledger(mixed $id = null): void
     {
-        Auth::require();
+        Auth::requirePermission('ledger.own', 'ledger.all');
 
         $filters = [
             'period'   => Security::sanitize($_GET['period']   ?? currentPeriod()),
             'status'   => Security::sanitize($_GET['status']   ?? ''),
-            'agent_id' => Auth::isAgent() ? Auth::id() : Security::int($_GET['agent_id'] ?? 0),
+            'agent_id' => Auth::allows('ledger.all') ? Security::int($_GET['agent_id'] ?? 0) : Auth::id(),
         ];
 
         $ledger  = AgentIncentive::getLedger($filters);
-        $agents  = Auth::can('Admin', 'Manager') ? User::getAgents() : [];
+        $agents  = Auth::allows('ledger.all') ? User::getAgents() : [];
         $periods = $this->getAvailablePeriods();
 
         render('incentives/ledger', compact('ledger', 'filters', 'agents', 'periods'));
@@ -229,7 +229,7 @@ class IncentiveController
 
     public function approveIncentive(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('ledger.approve');
         Security::requireCsrf();
 
         $row = AgentIncentive::find((int)$id);
@@ -251,7 +251,7 @@ class IncentiveController
 
     public function rejectIncentive(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('ledger.approve');
         Security::requireCsrf();
 
         $row = AgentIncentive::find((int)$id);

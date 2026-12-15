@@ -2,7 +2,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4 class="fw-bold mb-0">Teams</h4>
-  <?php if (Auth::isAdmin()): ?>
+  <?php if (Auth::allows('teams.create')): ?>
   <a href="<?= url('teams/create') ?>" class="btn btn-primary">
     <i class="bi bi-plus-circle me-1"></i> Add Team
   </a>
@@ -14,7 +14,7 @@
     <div class="table-responsive">
       <table class="table table-hover mb-0">
         <thead class="table-light">
-          <tr><th>Team</th><th>Manager</th><th>Members</th><th>Private quotations</th><?php if (Auth::isAdmin()): ?><th>Actions</th><?php endif; ?></tr>
+          <tr><th>Team</th><th>Manager</th><th>Members</th><th>Private quotations</th><?php if (Auth::allowsAny('teams.edit', 'teams.delete')): ?><th>Actions</th><?php endif; ?></tr>
         </thead>
         <tbody>
         <?php foreach ($teams as $t): ?>
@@ -31,13 +31,15 @@
             <?php endif; ?>
           </td>
           <td><?= $t['companies'] ? e(implode(', ', $t['companies'])) : '<span class="text-muted">None</span>' ?></td>
-          <?php if (Auth::isAdmin()): ?>
+          <?php if (Auth::allowsAny('teams.edit', 'teams.delete')): ?>
           <td>
             <div class="d-flex gap-1">
+              <?php if (Auth::allows('teams.edit')): ?>
               <a href="<?= url('teams/edit/' . $t['id']) ?>" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Edit">
                 <i class="bi bi-pencil"></i>
               </a>
-              <?php if (!$t['members']): ?>
+              <?php endif; ?>
+              <?php if (!$t['members'] && Auth::allows('teams.delete')): ?>
               <form method="POST" action="<?= url('teams/delete/' . $t['id']) ?>">
                 <?= Security::csrfField() ?>
                 <button class="btn btn-sm btn-outline-danger py-0 px-2" title="Delete"><i class="bi bi-trash"></i></button>

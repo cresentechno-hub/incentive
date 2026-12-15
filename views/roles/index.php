@@ -14,6 +14,7 @@
   Roles can be managed once <strong>database/migrations/009_roles_module.sql</strong> is imported (phpMyAdmin &gt; the incentive database &gt; Import).
 </div>
 <?php else: ?>
+<?php $total = count(Role::keys()); ?>
 <div class="card shadow-sm">
   <div class="card-body p-0">
     <div class="table-responsive">
@@ -31,20 +32,20 @@
           </td>
           <td class="small"><?= e($r['description'] ?? '') !== '' ? e($r['description']) : '<span class="text-muted">—</span>' ?></td>
           <td class="small">
-            <?php if ($builtIn): ?>
-            <span class="text-muted">Fixed access</span>
-            <?php elseif (!$r['allow']): ?>
-            <span class="text-muted">Help page only</span>
-            <?php else: ?>
-            <?php foreach ($r['allow'] as $key): ?>
-            <span class="badge bg-light text-dark border"><?= e(Role::PERMISSIONS[$key][0]) ?></span>
+            <div class="fw-medium"><?= count($r['allow']) ?> of <?= $total ?> permissions</div>
+            <?php foreach (Role::MODULES as $module => [$title, $perms]): ?>
+            <?php $n = count(array_intersect(array_keys($perms), $r['allow'])); ?>
+            <?php if ($n): ?><span class="badge bg-light text-dark border"><?= e($title) ?> <?= $n ?>/<?= count($perms) ?></span><?php endif; ?>
             <?php endforeach; ?>
-            <?php endif; ?>
+            <?php if (!$r['allow']): ?><span class="text-muted">Help page only</span><?php endif; ?>
           </td>
           <td class="text-center"><?= (int) $r['users'] ?></td>
           <td>
-            <?php if (!$builtIn): ?>
             <div class="d-flex gap-1">
+              <a href="<?= url('roles/view/' . $r['id']) ?>" class="btn btn-sm btn-outline-primary py-0 px-2" title="See what it can do">
+                <i class="bi bi-eye"></i>
+              </a>
+              <?php if (!$builtIn): ?>
               <a href="<?= url('roles/edit/' . $r['id']) ?>" class="btn btn-sm btn-outline-secondary py-0 px-2" title="Edit">
                 <i class="bi bi-pencil"></i>
               </a>
@@ -55,8 +56,8 @@
                 <button class="btn btn-sm btn-outline-danger py-0 px-2" title="Remove"><i class="bi bi-trash"></i></button>
               </form>
               <?php endif; ?>
+              <?php endif; ?>
             </div>
-            <?php endif; ?>
           </td>
         </tr>
         <?php endforeach; ?>
@@ -65,8 +66,8 @@
     </div>
   </div>
   <div class="card-footer text-muted small">
-    Admin, Manager and Agent are built in and cannot be changed. Any role you add can open only the pages you tick for it; everything else stays closed.
-    A role that still has users cannot be removed: give those users another role under <a href="<?= url('agents') ?>">Agents</a> first.
+    Admin, Manager and Agent are built in: their access is fixed, but you can look at it (eye icon) and copy it into a new role with Add Role.
+    A role you add can open only the pages you tick for it. A role that still has users cannot be removed: give those users another role under <a href="<?= url('agents') ?>">Agents</a> first.
   </div>
 </div>
 <?php endif; ?>

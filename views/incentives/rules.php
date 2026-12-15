@@ -2,16 +2,18 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4 class="fw-bold mb-0">Incentive Rules</h4>
-  <?php if (Auth::isAdmin()): ?>
   <div class="d-flex gap-2">
+    <?php if (Auth::allows('calculate.run')): ?>
     <a href="<?= url('incentives/calculate') ?>" class="btn btn-outline-primary">
       <i class="bi bi-calculator me-1"></i> Run Calculation
     </a>
+    <?php endif; ?>
+    <?php if (Auth::allows('rules.create')): ?>
     <a href="<?= url('incentives/createRule') ?>" class="btn btn-primary">
       <i class="bi bi-plus-circle me-1"></i> New Rule
     </a>
+    <?php endif; ?>
   </div>
-  <?php endif; ?>
 </div>
 
 <?php if (count($paymentRules) === 2): [$early, $late] = $paymentRules; ?>
@@ -25,7 +27,7 @@
       <div class="col-auto">
         <label class="form-label small mb-1" for="days">Days</label>
         <input type="number" id="days" name="days" class="form-control form-control-sm" style="width:6rem" min="1" max="3650"
-               value="<?= (int) $early['max_threshold'] ?>" <?= Auth::isAdmin() ? '' : 'disabled' ?>>
+               value="<?= (int) $early['max_threshold'] ?>" <?= Auth::allows('rules.edit') ? '' : 'disabled' ?>>
       </div>
       <div class="col-auto">
         <label class="form-label small mb-1" for="rate_early">Paid within those days (%)</label>
@@ -37,7 +39,7 @@
         <input type="number" id="rate_late" name="rate_late" class="form-control form-control-sm" step="0.01" min="0.01" max="100"
                value="<?= PaymentIncentive::percent((float) $late['rate_value']) ?>" required>
       </div>
-      <?php if (Auth::isAdmin()): ?>
+      <?php if (Auth::allows('rules.edit')): ?>
       <div class="col-auto">
         <div class="form-check">
           <input type="checkbox" class="form-check-input" id="pay_active" name="is_active" <?= $early['is_active'] ? 'checked' : '' ?>>
@@ -45,7 +47,9 @@
         </div>
       </div>
       <?php endif; ?>
+      <?php if (Auth::allows('rules.payment_rates')): ?>
       <div class="col-auto"><button class="btn btn-sm btn-primary">Save rates</button></div>
+      <?php endif; ?>
     </form>
   </div>
 </div>
@@ -64,7 +68,7 @@
             <th>Max Threshold</th>
             <th>Active Period</th>
             <th>Status</th>
-            <?php if (Auth::isAdmin()): ?><th>Actions</th><?php endif; ?>
+            <?php if (Auth::allowsAny('rules.edit', 'rules.delete')): ?><th>Actions</th><?php endif; ?>
           </tr>
         </thead>
         <tbody>
@@ -106,21 +110,25 @@
               <?= $r['is_active'] ? 'Active' : 'Inactive' ?>
             </span>
           </td>
-          <?php if (Auth::isAdmin() && $r['rule_type'] === 'payment'): ?>
+          <?php if (Auth::allowsAny('rules.edit', 'rules.delete') && $r['rule_type'] === 'payment'): ?>
           <td class="small text-muted">Set above</td>
-          <?php elseif (Auth::isAdmin()): ?>
+          <?php elseif (Auth::allowsAny('rules.edit', 'rules.delete')): ?>
           <td>
             <div class="d-flex gap-1">
+              <?php if (Auth::allows('rules.edit')): ?>
               <a href="<?= url('incentives/editRule/' . $r['id']) ?>"
                  class="btn btn-sm btn-outline-secondary py-0 px-2">
                 <i class="bi bi-pencil"></i>
               </a>
+              <?php endif; ?>
+              <?php if (Auth::allows('rules.delete')): ?>
               <form method="POST" action="<?= url('incentives/deleteRule/' . $r['id']) ?>">
                 <?= Security::csrfField() ?>
                 <button class="btn btn-sm btn-outline-danger py-0 px-2">
                   <i class="bi bi-trash"></i>
                 </button>
               </form>
+              <?php endif; ?>
             </div>
           </td>
           <?php endif; ?>

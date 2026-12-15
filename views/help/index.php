@@ -9,7 +9,7 @@
 <div class="card shadow-sm mb-4">
   <div class="card-body">
     <h5 class="fw-bold mb-3"><i class="bi bi-shield-check me-2 text-primary"></i>Role Overview</h5>
-    <p class="text-muted small">Three roles are built in (Admin, Manager, Agent) and Admin can add more under Roles. Each role sees only the pages it needs. An Agent sees only their own deals and incentive fees; only Admin and Manager see everyone's. Changing a user's role or setting them Inactive takes effect immediately, even if they are signed in.</p>
+    <p class="text-muted small">Three roles are built in (Admin, Manager, Agent) and Admin can add more under Roles, choosing exactly what each may do, module by module. Each role sees only the pages it needs. An Agent sees only their own deals and incentive fees; only a role ticked "See everyone's deals" / "See everyone's incentives" (Admin and Manager) sees everyone's. Changing a user's role or setting them Inactive takes effect immediately, even if they are signed in.</p>
     <div class="table-responsive">
       <table class="table table-bordered table-sm mb-0">
         <thead class="table-light">
@@ -33,7 +33,7 @@
           </tr>
           <tr>
             <td><span class="badge bg-success">Finance</span></td>
-            <td>Added as an example of a role created under <strong>Roles</strong>: sees quotations and enters the client's <strong>payment date</strong>. Cannot see deals, agents, incentives or payouts.</td>
+            <td>An example of a role created under <strong>Roles</strong>: sees quotations (every company's) and enters the client's <strong>payment date</strong>. Cannot see deals, agents, incentives or payouts. Admin can change or remove it.</td>
             <td>Quotations, Help</td>
           </tr>
         </tbody>
@@ -47,13 +47,32 @@
   <div class="card-body">
     <h5 class="fw-bold mb-3"><i class="bi bi-shield-lock me-2 text-primary"></i>Roles module <span class="badge bg-danger">Admin</span></h5>
     <ol class="mb-2">
-      <li>Open <strong>Roles</strong>. Admin, Manager and Agent are built in and cannot be changed or removed.</li>
-      <li>Press <strong>Add Role</strong>, type a name (e.g. Auditor) and tick what the role may open: <em>See quotations</em> and/or <em>Enter payment dates</em>.</li>
+      <li>Open <strong>Roles</strong>. Admin, Manager and Agent are built in: their access is fixed, but the eye icon shows what each can do.</li>
+      <li>Press <strong>Add Role</strong>, type a name (e.g. Sales Supervisor) and tick, module by module, what the role may do (the list is below). <em>Start from</em> copies the ticks of Manager, Agent or any other role so you only change the differences.</li>
+      <li>Ticking a permission also ticks what it needs (for example, <em>Approve / reject deals</em> needs <em>See everyone's deals</em>) and tells you so.</li>
       <li>Give the role to a person under <strong>Agents</strong> (new user, or edit an existing one). They see only the pages you ticked, plus Help.</li>
       <li>Changing a role's ticks applies to everyone who has it straight away, even if they are signed in.</li>
       <li>To remove a role, first give its users another role. A role that still has users cannot be removed.</li>
     </ol>
-    <p class="small text-muted mb-0">Nothing a role is not ticked for can be opened by it: deals, agents, the ledger, payouts, rules and Manager Review stay closed. The payment date can be entered only by Admin and by roles ticked <em>Enter payment dates</em>; a Manager sees it but cannot change it.</p>
+    <p class="small text-muted">Nothing that is not ticked can be opened. <strong>Always Admin only</strong>, whatever is ticked: <?= e(implode('; ', Role::ADMIN_ONLY)) ?> (they could be used to hand out more access).</p>
+    <div class="table-responsive">
+      <table class="table table-sm table-bordered mb-0">
+        <thead class="table-light"><tr><th>Module</th><th>Permission</th><th>What it lets the person do</th></tr></thead>
+        <tbody>
+        <?php foreach (Role::MODULES as [$moduleTitle, $modulePerms]): ?>
+        <?php $first = true; ?>
+        <?php foreach ($modulePerms as [$permLabel, $permHelp]): ?>
+          <tr>
+            <?php if ($first): ?><td class="fw-medium" rowspan="<?= count($modulePerms) ?>"><?= e($moduleTitle) ?></td><?php $first = false; ?><?php endif; ?>
+            <td class="text-nowrap"><?= e($permLabel) ?></td>
+            <td class="small"><?= e($permHelp) ?></td>
+          </tr>
+        <?php endforeach; ?>
+        <?php endforeach; ?>
+        </tbody>
+      </table>
+    </div>
+    <p class="small text-muted mt-2 mb-0">The "Admin / Manager" labels on the other help sections show who has that page by default. The payment date, for example, can be entered only by Admin and by roles ticked <em>Enter payment dates</em>; a Manager sees it but cannot change it.</p>
   </div>
 </div>
 
@@ -292,7 +311,7 @@
   <div class="card-body">
     <h5 class="fw-bold mb-3"><i class="bi bi-diagram-3 me-2 text-primary"></i>Teams <span class="badge bg-secondary ms-1" style="font-size:.7rem">Admin / Manager</span></h5>
     <ul class="small text-muted mb-0">
-      <li>The <strong>Teams</strong> page lists each team, its manager and members. Only <strong>Admin</strong> can add or edit a team; a Manager can look.</li>
+      <li>The <strong>Teams</strong> page lists each team, its manager and members. By default only <strong>Admin</strong> can add, edit or delete a team; a Manager can look (these are separate permissions under Roles).</li>
       <li>To put someone in a team, go to <strong>Agents</strong>, edit the user and tick the <strong>Teams</strong>. One person can be in several; <strong>All teams</strong> ticks every team that exists now (tick again after adding a new team).</li>
       <li>A team with members cannot be deleted. A team does not change fees or payouts.</li>
       <li><strong>Private quotations</strong> (Admin, on the team form): quotations of a ticked company are hidden from Agents outside that team, in the deal form lookup and in the deal list. A company ticked on no team is open to every Agent. Admin and Manager see all.</li>

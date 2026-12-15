@@ -1,6 +1,9 @@
 <?php
 
-/** Roles: Admin adds, changes and removes the roles a user can be given. Admin, Manager and Agent are built in and fixed. */
+/**
+ * Roles: Admin adds, changes and removes the roles a user can be given, and ticks per module what each may do.
+ * Admin, Manager and Agent are built in and fixed (their ticks can be looked at, and copied into a new role).
+ */
 class RoleController
 {
     public function index(mixed $id = null): void
@@ -11,11 +14,28 @@ class RoleController
         render('roles/index', compact('roles', 'ready'));
     }
 
+    /** What a role may do, module by module, read-only. Works for the built-in roles too. */
+    public function view(mixed $id = null): void
+    {
+        Auth::require('Admin');
+        $role = Role::find((int) $id);
+        if (!$role) {
+            redirect('roles');
+        }
+        render('roles/form', [
+            'role' => $role, 'ticked' => Role::permissionsOf($role['name'], $role['permissions'] ?? null),
+            'errors' => [], 'readonly' => true, 'templates' => [],
+        ]);
+    }
+
     public function create(mixed $id = null): void
     {
         Auth::require('Admin');
         $this->guard();
-        $this->form(null, Role::allowed(null));
+
+        // "Start from ...": copy the ticks of an existing role into the empty form
+        $from = Role::find((int) ($_GET['from'] ?? 0));
+        $this->form(null, $from ? Role::permissionsOf($from['name'], $from['permissions'] ?? null) : []);
     }
 
     public function store(mixed $id = null): void
@@ -24,14 +44,15 @@ class RoleController
         Security::requireCsrf();
         $this->guard();
 
-        [$data, $perms, $errors] = $this->input(0);
+        [$data, $perms, $errors, $added] = $this->input(0);
         if ($errors) {
             $this->form($data, $perms, $errors);
             return;
         }
         $roleId = Role::insert($data + ['is_system' => 0, 'permissions' => Role::encode($perms)]);
         AuditLog::record('ROLE_CREATED', 'roles', $roleId, [], $data + ['allow' => $perms]);
-        Session::flash('success', 'Role "' . $data['name'] . '" added. You can now give it to a user under Agents.');
+        Session::flash('success', 'Role "' . $data['name'] . '" added with ' . count($perms) . ' permission(s). You can now give it to a user under Agents.'
+            . ($added ? ' Also ticked because they need it: ' . implode(', ', $added) . '.' : ''));
         redirect('roles');
     }
 
@@ -50,7 +71,7 @@ class RoleController
         $this->guard();
         $role = $this->editable((int) $id);
 
-        [$data, $perms, $errors] = $this->input((int) $id);
+        [$data, $perms, $errors, $added] = $this->input((int) $id);
         if ($errors) {
             $this->form(['id' => $role['id']] + $data, $perms, $errors);
             return;
@@ -59,7 +80,8 @@ class RoleController
             ['name' => $role['name'], 'description' => $role['description'], 'allow' => Role::allowed($role['permissions'])],
             $data + ['allow' => $perms]);
         Role::update((int) $id, $data + ['permissions' => Role::encode($perms)]);
-        Session::flash('success', 'Role updated. It applies to everyone with this role straight away.');
+        Session::flash('success', 'Role updated. It applies to everyone with this role straight away.'
+            . ($added ? ' Also ticked because they need it: ' . implode(', ', $added) . '.' : ''));
         redirect('roles');
     }
 
@@ -110,10 +132,13 @@ class RoleController
 
     private function form(?array $role, array $ticked, array $errors = []): void
     {
-        render('roles/form', ['role' => $role, 'ticked' => $ticked, 'errors' => $errors]);
+        render('roles/form', [
+            'role' => $role, 'ticked' => $ticked, 'errors' => $errors, 'readonly' => false,
+            'templates' => empty($role['id']) ? Role::listing() : [],
+        ]);
     }
 
-    /** @return array{0: array{name: string, description: ?string}, 1: string[], 2: string[]} */
+    /** @return array{0: array{name: string, description: ?string}, 1: string[], 2: string[], 3: string[]} data, permissions, errors, what was ticked for them */
     private function input(int $exceptId): array
     {
         $name = trim((string) preg_replace('/\s+/u', ' ', (string) ($_POST['name'] ?? '')));
@@ -126,6 +151,8 @@ class RoleController
         if (mb_strlen($description) > 255) {
             $errors[] = 'The description can be 255 characters at most.';
         }
-        return [['name' => $name, 'description' => $description === '' ? null : $description], Role::clean($_POST['perms'] ?? []), $errors];
+        $posted = is_array($_POST['perms'] ?? null) ? $_POST['perms'] : [];
+        $perms = Role::clean($posted);
+        return [['name' => $name, 'description' => $description === '' ? null : $description], $perms, $errors, Role::added($posted, $perms)];
     }
 }

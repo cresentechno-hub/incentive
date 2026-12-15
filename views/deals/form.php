@@ -27,7 +27,7 @@
           action="<?= $isEdit ? url('deals/update/' . $deal['id']) : url('deals/store') ?>">
       <?= Security::csrfField() ?>
 
-      <?php if (Auth::can('Admin','Manager') && !empty($agents)): ?>
+      <?php if (Auth::allows('deals.assign') && !empty($agents)): ?>
       <div class="mb-3">
         <label class="form-label fw-medium">Agent <span class="text-danger">*</span></label>
         <select name="agent_id" class="form-select" required>

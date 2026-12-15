@@ -8,11 +8,11 @@ class DashboardController
 
         $period = $_GET['period'] ?? currentPeriod();
 
-        if (Auth::isLimited()) {                             // a role added under Roles has no dashboard
-            redirect(Auth::allows('quotations.view') ? 'quotations' : 'help');
+        if (!Auth::allowsAny('dashboard.all', 'dashboard.own')) {
+            redirect(Auth::firstPage());                     // no dashboard for this role: its first page instead
         }
 
-        if (Auth::isAdmin() || Auth::isManager()) {
+        if (Auth::allows('dashboard.all')) {
             $stats       = User::getAdminStats();
             $topAgents   = User::getTopAgents($period);
             $trend       = User::getMonthlySalesTrend(6);

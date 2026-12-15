@@ -1,10 +1,12 @@
-﻿<?php $pageTitle = 'Deals'; ?>
+<?php $pageTitle = 'Deals'; ?>
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4 class="fw-bold mb-0">Deals</h4>
+  <?php if (Auth::allows('deals.create')): ?>
   <a href="<?= url('deals/create') ?>" class="btn btn-primary">
     <i class="bi bi-plus-circle me-1"></i> Log Deal
   </a>
+  <?php endif; ?>
 </div>
 
 <!-- Filters -->
@@ -15,7 +17,7 @@
         <input type="text" name="search" class="form-control form-control-sm"
                placeholder="Search client / agent…" value="<?= e($filters['search']) ?>">
       </div>
-      <?php if (!Auth::isAgent() && !empty($agents)): ?>
+      <?php if (Auth::allows('deals.view_all') && !empty($agents)): ?>
       <div class="col-auto">
         <select name="agent_id" class="form-select form-select-sm" style="min-width:160px">
           <option value="">All Agents</option>
@@ -56,7 +58,7 @@
           <tr>
             <th>#</th>
             <th>Client</th>
-            <?php if (!Auth::isAgent()): ?><th>Agent</th><?php endif; ?>
+            <?php if (Auth::allows('deals.view_all')): ?><th>Agent</th><?php endif; ?>
             <th>Quotation No</th>
             <th>Invoice No</th>
             <th>Value</th>
@@ -69,7 +71,7 @@
         <tr>
           <td class="text-muted"><?= e($d['id']) ?></td>
           <td class="fw-medium"><?= e($d['client_name']) ?></td>
-          <?php if (!Auth::isAgent()): ?>
+          <?php if (Auth::allows('deals.view_all')): ?>
           <td><?= e($d['agent_name']) ?></td>
           <?php endif; ?>
           <?php $q = $quotations[(int)$d['id']] ?? null; ?>
@@ -84,7 +86,8 @@
           <td><span class="badge bg-<?= statusBadge($d['status']) ?>"><?= e($d['status']) ?></span></td>
           <td>
             <div class="d-flex gap-1">
-              <?php if (Deal::lockedForUser($d)): ?>
+              <?php if (!Deal::canEdit($d)): ?>
+              <?php elseif (Deal::lockedForUser($d)): ?>
               <span class="text-muted px-2" title="<?= e($d['status']) ?> deals cannot be changed"><i class="bi bi-lock"></i></span>
               <?php else: ?>
               <a href="<?= url('deals/edit/' . $d['id']) ?>" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-2">
@@ -92,7 +95,7 @@
               </a>
               <?php endif; ?>
 
-              <?php if (Auth::can('Admin','Manager') && $d['status'] === 'Pending'): ?>
+              <?php if (Auth::allows('deals.approve') && $d['status'] === 'Pending'): ?>
               <form method="POST" action="<?= url('deals/approve/' . $d['id']) ?>" class="d-inline">
                 <?= Security::csrfField() ?>
                 <button class="btn btn-sm btn-success py-0 px-2">
@@ -107,7 +110,7 @@
               </form>
               <?php endif; ?>
 
-              <?php if (Auth::isAdmin()): ?>
+              <?php if (Auth::allows('deals.delete')): ?>
               <form method="POST" action="<?= url('deals/delete/' . $d['id']) ?>" class="d-inline">
                 <?= Security::csrfField() ?>
                 <button class="btn btn-sm btn-outline-danger py-0 px-2">
@@ -121,7 +124,7 @@
         <?php endforeach; ?>
         <?php if (empty($deals)): ?>
         <tr>
-          <td colspan="<?= Auth::isAgent() ? 7 : 8 ?>"class="text-center text-muted py-4">
+          <td colspan="<?= Auth::allows('deals.view_all') ? 8 : 7 ?>" class="text-center text-muted py-4">
             <i class="bi bi-inbox fs-4 d-block mb-1"></i>No deals found.
           </td>
         </tr>

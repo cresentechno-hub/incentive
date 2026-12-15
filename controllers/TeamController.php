@@ -1,24 +1,24 @@
 <?php
 
-/** Teams: Admin and Manager can look; only Admin can add, edit or delete. */
+/** Teams: who may look, add, edit or delete is set per role (permissions teams.*). */
 class TeamController
 {
     public function index(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::requirePermission('teams.view');
         $teams = Team::getAllWithMembers();
         render('teams/index', compact('teams'));
     }
 
     public function create(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('teams.create');
         $this->form(null);
     }
 
     public function store(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('teams.create');
         Security::requireCsrf();
 
         [$data, $errors] = $this->input(0);
@@ -36,7 +36,7 @@ class TeamController
 
     public function edit(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('teams.edit');
         $team = Team::find((int)$id);
         if (!$team) { redirect('teams'); }
         $this->form($team);
@@ -44,7 +44,7 @@ class TeamController
 
     public function update(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('teams.edit');
         Security::requireCsrf();
 
         $team = Team::find((int)$id);
@@ -65,7 +65,7 @@ class TeamController
 
     public function delete(mixed $id = null): void
     {
-        Auth::require('Admin');
+        Auth::requirePermission('teams.delete');
         Security::requireCsrf();
 
         $team = Team::find((int)$id);

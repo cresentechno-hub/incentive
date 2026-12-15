@@ -2,7 +2,7 @@
 
 <div class="d-flex justify-content-between align-items-center mb-3">
   <h4 class="fw-bold mb-0">Incentive Ledger</h4>
-  <?php if (Auth::can('Admin','Manager')): ?>
+  <?php if (Auth::allows('calculate.run')): ?>
   <a href="<?= url('incentives/calculate') ?>" class="btn btn-primary">
     <i class="bi bi-calculator me-1"></i> Run Calculation
   </a>
@@ -17,7 +17,7 @@
         <input type="month" name="period" class="form-control form-control-sm"
                value="<?= e($filters['period']) ?>">
       </div>
-      <?php if (Auth::can('Admin','Manager') && !empty($agents)): ?>
+      <?php if (Auth::allows('ledger.all') && !empty($agents)): ?>
       <div class="col-auto">
         <select name="agent_id" class="form-select form-select-sm" style="min-width:160px">
           <option value="">All Agents</option>
@@ -76,7 +76,7 @@ $paid        = array_sum(array_map(fn($r) => $r['status'] === 'paid'     ? $r['e
       <table class="table table-hover mb-0">
         <thead class="table-light">
           <tr>
-            <?php if (Auth::can('Admin','Manager')): ?><th>Agent</th><?php endif; ?>
+            <?php if (Auth::allows('ledger.all')): ?><th>Agent</th><?php endif; ?>
             <th>Rule</th>
             <th>Type</th>
             <th>Client / Deal</th>
@@ -84,13 +84,13 @@ $paid        = array_sum(array_map(fn($r) => $r['status'] === 'paid'     ? $r['e
             <th>Earned</th>
             <th>Period</th>
             <th>Status</th>
-            <?php if (Auth::can('Admin','Manager')): ?><th>Actions</th><?php endif; ?>
+            <?php if (Auth::allows('ledger.approve')): ?><th>Actions</th><?php endif; ?>
           </tr>
         </thead>
         <tbody>
         <?php foreach ($ledger as $l): ?>
         <tr>
-          <?php if (Auth::can('Admin','Manager')): ?>
+          <?php if (Auth::allows('ledger.all')): ?>
           <td class="fw-medium"><?= e($l['agent_name']) ?></td>
           <?php endif; ?>
           <td>
@@ -105,7 +105,7 @@ $paid        = array_sum(array_map(fn($r) => $r['status'] === 'paid'     ? $r['e
           <td class="fw-semibold text-success"><?= money($l['earned_amount']) ?></td>
           <td><?= e($l['payout_period']) ?></td>
           <td><span class="badge bg-<?= statusBadge($l['status']) ?>"><?= e($l['status']) ?></span></td>
-          <?php if (Auth::can('Admin','Manager')): ?>
+          <?php if (Auth::allows('ledger.approve')): ?>
           <td>
             <?php if ($l['status'] === 'pending'): ?>
             <div class="d-flex gap-1">
