@@ -66,6 +66,16 @@ if (!$isPublic && !Auth::check()) {
     redirect('login');
 }
 
+// Finance works on the quotations page only: every other page is refused, so a page added later is closed to them by default.
+if (!$isPublic && Auth::isFinance()) {
+    $page = $ctrlSlug . '/' . (method_exists($controller, $action) ? $action : 'index');
+    if (!in_array($page, ['dashboard/index', 'quotations/index', 'quotations/paymentDate', 'help/index', 'logout/logout', 'login/login', 'login/index'], true)) {
+        http_response_code(403);
+        render('errors/403');
+        exit;
+    }
+}
+
 // Dispatch
 if (method_exists($controller, $action)) {
     $controller->$action($id);

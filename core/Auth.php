@@ -52,6 +52,7 @@ class Auth
     public static function isAdmin(): bool   { return self::is('Admin'); }
     public static function isManager(): bool { return self::is('Manager'); }
     public static function isAgent(): bool   { return self::is('Agent'); }
+    public static function isFinance(): bool { return self::is('Finance'); }
 
     public static function can(string ...$roles): bool
     {

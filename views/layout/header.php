@@ -168,10 +168,12 @@
 
   <div class="mt-2">
     <span class="nav-label">Main</span>
+    <?php if (!Auth::isFinance()): ?>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], 'dashboard') || str_ends_with(parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH), '/') ? 'active' : '' ?>"
        href="<?= url('dashboard') ?>">
       <i class="bi bi-speedometer2"></i> Dashboard
     </a>
+    <?php endif; ?>
 
     <?php if (Auth::can('Admin', 'Manager')): ?>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/agents') ? 'active' : '' ?>"
@@ -184,10 +186,12 @@
     </a>
     <?php endif; ?>
 
+    <?php if (!Auth::isFinance()): ?>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/deals') ? 'active' : '' ?>"
        href="<?= url('deals') ?>">
       <i class="bi bi-briefcase"></i> Deals
     </a>
+    <?php endif; ?>
 
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], '/quotations') ? 'active' : '' ?>"
        href="<?= url('quotations') ?>">
@@ -209,10 +213,12 @@
       <i class="bi bi-calculator"></i> Calculate
     </a>
     <?php endif; ?>
+    <?php if (!Auth::isFinance()): ?>
     <a class="nav-link <?= str_contains($_SERVER['REQUEST_URI'], 'incentives/ledger') ? 'active' : '' ?>"
        href="<?= url('incentives/ledger') ?>">
       <i class="bi bi-journal-text"></i> Ledger
     </a>
+    <?php endif; ?>
 
     <?php if (Auth::can('Admin', 'Manager')): ?>
     <span class="nav-label">Finance</span>

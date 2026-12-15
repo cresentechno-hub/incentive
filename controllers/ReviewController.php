@@ -112,7 +112,7 @@ class ReviewController
 
         // The date box belongs to the quotation that was on screen, so it is ignored when the number is changed.
         $q = $newQuotation ? null : PaymentIncentive::quotationFor((string) $deal['product_service']);
-        $dateChanged = $q && !$locked && $date !== (string) ($q['payment_date'] ?? '');
+        $dateChanged = $q && !$locked && Auth::isAdmin() && $date !== (string) ($q['payment_date'] ?? '');   // Finance / Admin enter it; a Manager only sees it
         if ($dateChanged && ($error = PaymentIncentive::dateError($q, $date))) {
             $errors[] = $error;
         }

@@ -62,6 +62,7 @@ $role = static fn (string $n) => (int) $value("SELECT id FROM roles WHERE name='
 $mkUser = static fn (string $name, string $r, string $key) => $add('users', ['role_id' => $role($r), 'name' => $name, 'email' => "$key@example.test", 'password_hash' => 'x']);
 $admin = $mkUser('Admin Ad', 'Admin', 'ad');
 $manager = $mkUser('Manager Em', 'Manager', 'em');
+$finance = $mkUser('Finance Fay', 'Finance', 'fay');
 $annie = $mkUser('Agent Annie', 'Agent', 'annie');
 $bob = $mkUser('Agent Bob', 'Agent', 'bob');
 
@@ -95,29 +96,35 @@ $run('migrations/006_payment_date_incentive.sql');
 $run('migrations/006_payment_date_incentive.sql');
 ok((int) $value("SELECT COUNT(*) FROM incentive_rules WHERE rule_type='payment'") === 2, '006 is safe to run twice on top of the schema');
 
+$run('migrations/008_finance_role.sql');
+$run('migrations/008_finance_role.sql');
+ok((int) $value("SELECT COUNT(*) FROM roles WHERE name='Finance'") === 1, '008 is safe to run twice on top of the schema');
+
 echo "\n== Who may enter a payment date ==\n";
-[$c] = $pay($annie, $q1, $day(70));
-ok($c === 403 && $value("SELECT payment_date FROM job_quotations WHERE id=$q1") === null, 'an Agent cannot', (string) $c);
-$pay($manager, $q1, $day(-1));
+foreach (['an Agent' => $annie, 'a Manager' => $manager] as $who => $user) {
+    [$c] = $pay($user, $q1, $day(70));
+    ok($c === 403 && $value("SELECT payment_date FROM job_quotations WHERE id=$q1") === null, "$who cannot", (string) $c);
+}
+$pay($finance, $q1, $day(-1));
 ok($value("SELECT payment_date FROM job_quotations WHERE id=$q1") === null, 'not in the future');
-$pay($manager, $q1, $day(101));
+$pay($finance, $q1, $day(101));
 ok($value("SELECT payment_date FROM job_quotations WHERE id=$q1") === null, 'not before the posting date');
-$pay($manager, $q1, 'yesterday');
+$pay($finance, $q1, 'yesterday');
 ok($value("SELECT payment_date FROM job_quotations WHERE id=$q1") === null, 'not a non-date');
 
 echo "\n== Rates by days ==\n";
-$pay($manager, $q1, $day(70));                 // 30 days
+$pay($finance, $q1, $day(70));                 // 30 days
 $e = $entry($d1);
 ok($e && (float) $e['rate_value'] === 2.0 && (float) $e['earned_amount'] === 200.0 && (int) $e['days_to_payment'] === 30 && $e['status'] === 'pending', '30 days: 2%, waiting for approval', json_encode($e));
 ok($e && $e['payout_period'] === substr($day(70), 0, 7) && (int) $e['agent_id'] === $annie, 'due in the month the client paid, to the deal agent');
-$pay($manager, $q2, $day(0));                  // 100 days
+$pay($finance, $q2, $day(0));                  // 100 days
 $e = $entry($d2);
 ok($e && (float) $e['rate_value'] === 0.45 && (float) $e['earned_amount'] === 45.0, '100 days: 0.45%', json_encode($e));
-$pay($manager, $q4, $day(30));                 // exactly 60
-$pay($manager, $q5, $day(29));                 // 61
+$pay($finance, $q4, $day(30));                 // exactly 60
+$pay($finance, $q5, $day(29));                 // 61
 ok((float) $entry($d4)['rate_value'] === 2.0, 'day 60 is still 2%');
 ok((float) $entry($d5)['rate_value'] === 0.45, 'day 61 is 0.45%');
-$pay($manager, $q3, $day(10));
+$pay($finance, $q3, $day(10));
 ok($entry($d3) === null, 'nothing while the deal is Pending');
 $request($manager, "deals/approve/$d3", []);
 ok((float) ($entry($d3)['earned_amount'] ?? 0) === 100.0, 'created when the deal is approved');
@@ -135,7 +142,7 @@ $e = $entry($d1);
 ok($e['status'] === 'approved' && (float) $e['earned_amount'] === 350.0 && (int) $e['override_by'] === $manager && str_contains($e['calculation_notes'], '3.5%'), 'a Manager approves with another % for this deal', json_encode($e));
 $request($manager, "incentives/approveIncentive/{$entry($d2)['id']}", ['rate' => '0.45']);
 ok($entry($d2)['status'] === 'approved' && (float) $entry($d2)['earned_amount'] === 45.0, 'and the late one at the default');
-$pay($manager, $q1, $day(70));
+$pay($finance, $q1, $day(70));
 ok($entry($d1)['status'] === 'approved' && (float) $entry($d1)['earned_amount'] === 350.0, 'saving the same date keeps the approval and the %');
 $request($manager, "deals/update/$d1", ['agent_id' => $annie, 'client_name' => 'Client Q-FAST', 'product_service' => 'Q-FAST', 'deal_value' => '20000']);
 ok($entry($d1)['status'] === 'pending' && (float) $entry($d1)['earned_amount'] === 700.0, 'a changed deal value keeps the rate given to the deal but needs a new approval', json_encode($entry($d1)));
@@ -169,14 +176,14 @@ $period = $entry($d2)['payout_period'];
 $request($manager, 'payouts/store', ['payout_period' => $period]);
 $batch = (int) $entry($d2)['payout_batch_id'];
 ok($batch > 0, 'an approved entry goes into the batch');
-$pay($manager, $q2, $day(50));
+$pay($finance, $q2, $day(50));
 ok($value("SELECT payment_date FROM job_quotations WHERE id=$q2") === $day(0) && (float) $entry($d2)['earned_amount'] === 45.0, 'the date is locked once batched');
 $request($admin, "payouts/cancel/$batch", []);
 ok($entry($d2)['status'] === 'approved' && $entry($d2)['payout_batch_id'] === null, 'a cancelled batch leaves it approved');
 
 // a deal paid through its payment entry alone is still open to the ordinary rules
 $q6 = $mkQ('Q-FIRSTPAID', 20); $d6 = $mkDeal($bob, 'Q-FIRSTPAID', 2000, 'Approved');
-$pay($manager, $q6, $day(0));
+$pay($finance, $q6, $day(0));
 $request($manager, "incentives/approveIncentive/{$entry($d6)['id']}", []);
 $request($manager, 'payouts/store', ['payout_period' => date('Y-m')]);
 $batch = (int) $entry($d6)['payout_batch_id'];
@@ -187,11 +194,11 @@ $request($manager, 'incentives/process', ['period' => date('Y-m')]);
 ok((int) $value("SELECT COUNT(*) FROM agent_incentives ai JOIN incentive_rules ir ON ir.id=ai.rule_id WHERE ir.rule_type<>'payment' AND ai.deal_id=$d6") >= 1, 'ordinary rules still reach that deal');
 
 echo "\n== Removing the date, rejecting, deleting ==\n";
-$pay($manager, $q4, '');
+$pay($finance, $q4, '');
 ok($entry($d4) === null, 'removing the date removes the entry');
-$pay($manager, $q4, $day(30));
+$pay($finance, $q4, $day(30));
 $request($manager, "incentives/rejectIncentive/{$entry($d4)['id']}", []);
-$pay($manager, $q4, $day(30));
+$pay($finance, $q4, $day(30));
 ok($entry($d4)['status'] === 'rejected', 'a rejection stays when the same date is saved again');
 $request($admin, "deals/delete/$d5", []);
 ok((int) $value("SELECT COUNT(*) FROM agent_incentives WHERE rule_id IN (SELECT id FROM incentive_rules WHERE rule_type='payment') AND deal_id IS NULL") === 0, 'deleting a deal drops its unpaid entry');
@@ -227,8 +234,9 @@ ok($c === 200 && str_contains($body, "review/open/$d7") && str_contains($body, "
 [$c, $body] = $request($manager, "review/open/$d7");
 ok($c === 200 && str_contains($body, 'Calculate will add') && str_contains($body, 'Standard Commission') && !preg_match('/(Fatal error|Warning:|Uncaught|Deprecated:)/', $body), 'a deal opens with what Calculate would add', (string) $c);
 
-$request($manager, "review/save/$d7", $f7(['deal_value' => '12000', 'payment_date' => $day(20), 'rate' => '3']));
-ok((float) $value("SELECT deal_value FROM deals WHERE id=$d7") === 12000.0 && $value("SELECT payment_date FROM job_quotations WHERE id=$q7") === $day(20), 'Save keeps the correction and the payment date');
+$pay($finance, $q7, $day(20));
+$request($manager, "review/save/$d7", $f7(['deal_value' => '12000', 'payment_date' => $day(3), 'rate' => '3']));
+ok((float) $value("SELECT deal_value FROM deals WHERE id=$d7") === 12000.0 && $value("SELECT payment_date FROM job_quotations WHERE id=$q7") === $day(20), 'Save keeps the correction; a date typed by a Manager is ignored');
 ok((float) $own($d7) === 3.0 && $status($d7) === 'Pending' && $entry($d7) === null, 'and the rate, without approving');
 $request($manager, "review/save/$d7", $f7(['deal_value' => '12000', 'payment_date' => $day(20), 'rate' => '3', 'action' => 'approve']));
 $e = $entry($d7);
@@ -246,8 +254,8 @@ foreach (['0', '101', 'abc'] as $bad) {
     $request($manager, "review/save/$d7", $f7(['deal_value' => '999', 'payment_date' => $day(20), 'rate' => $bad]));
 }
 ok((float) $value("SELECT deal_value FROM deals WHERE id=$d7") === 10000.0 && $own($d7) === null, 'a bad rate saves nothing at all');
-$request($manager, "review/save/$d7", $f7(['deal_value' => '999', 'payment_date' => $day(-1)]));
-ok((float) $value("SELECT deal_value FROM deals WHERE id=$d7") === 10000.0, 'nor does a bad date');
+$request($admin, "review/save/$d7", $f7(['deal_value' => '999', 'payment_date' => $day(-1)]));
+ok((float) $value("SELECT deal_value FROM deals WHERE id=$d7") === 10000.0, 'nor does a bad date (Admin)');
 $request($manager, "review/save/$d7", $f7(['payment_date' => $day(20), 'product_service' => 'Q-REV2']));
 ok($value("SELECT product_service FROM deals WHERE id=$d7") === 'Q-REV', 'a quotation already on another deal is refused');
 
@@ -260,7 +268,7 @@ ok((float) $entry($d7)['rate_value'] === 4.0, 'and a new default does not overwr
 $f8 = $form(['agent_id' => $bob, 'client_name' => 'Client Q-REV2', 'product_service' => 'Q-REV2', 'deal_value' => '8000', 'action' => 'approve']);
 $request($manager, "review/save/$d8", $f8);
 ok($status($d8) === 'Approved' && $entry($d8) === null, 'approval without a payment date approves the deal only');
-$request($manager, "review/save/$d8", ['payment_date' => $day(0), 'action' => 'save'] + $f8);
+$pay($finance, $q8, $day(0));
 ok($entry($d8)['status'] === 'pending' && (float) $entry($d8)['earned_amount'] === 36.0, 'the date added later waits for approval', json_encode($entry($d8)));
 $request($manager, "review/reject/$d8", []);
 ok($status($d8) === 'Approved' && $entry($d8)['status'] === 'rejected', 'rejecting on an approved deal rejects the incentive only');
@@ -301,10 +309,64 @@ $server->exec('ALTER TABLE deals DROP COLUMN incentive_rate, DROP COLUMN incenti
 [$c, $body] = $request($manager, "review/open/$d1");
 ok($c === 200 && !str_contains($body, 'name="rate"') && !preg_match('/(Fatal error|Warning:|Uncaught)/', $body), 'without migration 007 the screen works, with no rate box', (string) $c);
 $q10 = $mkQ('Q-NO007', 30); $d10 = $mkDeal($annie, 'Q-NO007', 1000, 'Pending');
-$pay($manager, $q10, $day(0));
+$pay($finance, $q10, $day(0));
 $request($manager, "deals/approve/$d10", []);
 $request($manager, "incentives/approveIncentive/{$entry($d10)['id']}", ['rate' => '5']);
 ok((float) $entry($d10)['earned_amount'] === 50.0, 'and approving with another % still works');
+
+echo "\n== Finance and Admin ==\n";
+$fin = static fn (string $path, ?array $post = null) => $request($finance, $path, $post);
+[$c, $body] = $fin('quotations');
+ok($c === 200 && str_contains($body, 'name="payment_date"') && str_contains($body, 'Q-FAST'), 'Finance sees the quotations with a payment date box', (string) $c);
+ok(!str_contains($body, 'Agent Annie') && !str_contains($body, 'Log deal') && !str_contains($body, 'Payment incentive:') && !str_contains($body, '<th>Deal</th>') && !str_contains($body, 'approveIncentive'), 'but no deals, agents or incentives');
+[$c, $body] = $fin('quotations?show=approve');
+ok($c === 200 && str_contains($body, 'Q-SLOW'), 'the Manager-only "to approve" filter does nothing for Finance');
+[$c, $body] = $fin('dashboard');
+ok($c !== 403 && !str_contains($body, 'Incentive Earned'), 'the dashboard just sends Finance to Quotations', (string) $c);
+[$c, $body] = $fin('help');
+ok($c === 200 && str_contains($body, 'Finance'), 'Finance can read Help', $c . ' ' . substr(strip_tags($body), 0, 200));
+[, $body] = $fin('quotations');
+foreach (['incentives/ledger', 'agents', 'deals', 'payouts', 'review', 'incentives/rules', 'teams'] as $link) {
+    ok(!preg_match('#href="[^"]*/' . preg_quote($link, '#') . '"#', $body), "no menu link to /$link");
+}
+$forbidden = ['agents', "agents/view/$annie", 'agents/create', 'deals', 'deals/create', "deals/edit/$d1", 'deals/quotations?q=x', 'incentives', 'incentives/ledger', 'incentives/rules',
+    'incentives/calculate', 'incentives/createRule', 'payouts', 'payouts/create', "payouts/view/$batch", 'review', "review/open/$d1", 'teams', 'review/save', 'quotations/sync', 'nonsense/page'];
+$bad = [];
+foreach ($forbidden as $path) {
+    [$c, $body] = $fin($path);
+    if ($c !== 403 && $c !== 404 || str_contains($body, 'Agent Annie')) { $bad[] = "$path:$c"; }
+}
+ok($bad === [], 'every other page is refused for Finance', implode(' ', $bad));
+$bad = [];
+foreach (["deals/update/$d1" => ['client_name' => 'x', 'deal_value' => '1'], "deals/approve/$d1" => [], "deals/delete/$d1" => [], 'deals/store' => ['client_name' => 'x', 'deal_value' => '1'],
+    "incentives/approveIncentive/{$entry($d1)['id']}" => ['rate' => '50'], 'incentives/process' => ['period' => date('Y-m')], 'incentives/paymentRates' => ['rate_early' => '9', 'rate_late' => '9'],
+    "review/save/$d1" => ['client_name' => 'x', 'deal_value' => '1'], 'payouts/store' => ['payout_period' => date('Y-m')], 'quotations/sync' => [], 'agents/store' => []] as $path => $data) {
+    [$c] = $fin($path, $data);
+    if ($c !== 403) { $bad[] = "$path:$c"; }
+}
+ok($bad === [], 'and every action is refused', implode(' ', $bad));
+ok($value("SELECT client_name FROM deals WHERE id=$d1") === 'Client Q-FAST', 'nothing was changed');
+
+$pay($admin, $q6, '');
+ok($value("SELECT payment_date FROM job_quotations WHERE id=$q6") === null || $entry($d6)['status'] === 'paid', 'Admin can enter a payment date too (kept once the incentive is paid)');
+$q12 = $mkQ('Q-ADMINDATE', 40);
+$pay($admin, $q12, $day(0));
+ok($value("SELECT payment_date FROM job_quotations WHERE id=$q12") === $day(0), 'Admin can enter a payment date');
+$request($admin, "review/save/$d7", $f7(['payment_date' => $day(1)]));
+ok($value("SELECT payment_date FROM job_quotations WHERE id=$q7") === $day(1) || $entry($d7)['payout_batch_id'] !== null, 'and in Manager Review');
+[, $body] = $request($manager, "review/open/$d8");
+ok(preg_match('/id="payment_date"[^>]*disabled/', $body) === 1 && str_contains($body, 'Entered by Finance'), 'a Manager sees the payment date but cannot edit it');
+[, $body] = $request($manager, 'quotations');
+ok(!str_contains($body, 'name="payment_date"') && str_contains($body, date('d M Y', strtotime($day(0)))), 'on Quotations too: the date shows, the box does not');
+
+echo "\n== A Finance user is created by Admin ==\n";
+$fr = (int) $value("SELECT id FROM roles WHERE name='Finance'");
+$request($admin, 'agents/store', ['role_id' => $fr, 'name' => 'Finance Gina', 'email' => 'gina@example.test', 'username' => 'gina', 'password' => 'Passw0rd!x']);
+ok((string) $value("SELECT r.name FROM users u JOIN roles r ON r.id=u.role_id WHERE u.username='gina'") === 'Finance', 'Admin creates a Finance user');
+[, $body] = $request($admin, 'agents');
+ok(str_contains($body, 'Finance Gina') && str_contains($body, 'bg-success">'), 'and the user list shows the role');
+$request($manager, 'agents/store', ['role_id' => $fr, 'name' => 'Finance Hack', 'email' => 'hack@example.test', 'password' => 'Passw0rd!x']);
+ok($value("SELECT COUNT(*) FROM users WHERE name='Finance Hack'") === '0' || (int) $value("SELECT COUNT(*) FROM users WHERE name='Finance Hack'") === 0, 'a Manager cannot create one');
 
 echo "\n== Before the migration is imported ==\n";
 $server->exec('ALTER TABLE job_quotations DROP COLUMN payment_date, DROP COLUMN payment_set_by, DROP COLUMN payment_set_at');

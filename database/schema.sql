@@ -11,7 +11,7 @@ SET NAMES utf8mb4;
 -- ── Roles ────────────────────────────────────────────────────
 CREATE TABLE IF NOT EXISTS `roles` (
     `id`          TINYINT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
-    `name`        ENUM('Admin','Manager','Agent') NOT NULL UNIQUE,
+    `name`        ENUM('Admin','Manager','Agent','Finance') NOT NULL UNIQUE,
     `permissions` JSON,
     `created_at`  TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
@@ -210,7 +210,8 @@ SET FOREIGN_KEY_CHECKS = 1;
 INSERT INTO `roles` (`id`, `name`, `permissions`) VALUES
 (1, 'Admin',   '{"all": true}'),
 (2, 'Manager', '{"deals": ["read","update"], "agents": ["read"], "payouts": ["read","create"]}'),
-(3, 'Agent',   '{"deals": ["read","create"], "incentives": ["read"]}');
+(3, 'Agent',   '{"deals": ["read","create"], "incentives": ["read"]}'),
+(4, 'Finance', '{"quotations": ["read","payment_date"]}');
 
 -- ── Seed: Incentive Rules ────────────────────────────────────
 -- Rules are seeded without created_by (set via setup.php after users exist)

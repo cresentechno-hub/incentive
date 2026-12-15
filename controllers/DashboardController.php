@@ -8,6 +8,10 @@ class DashboardController
 
         $period = $_GET['period'] ?? currentPeriod();
 
+        if (Auth::isFinance()) {
+            redirect('quotations');                          // Finance has no dashboard
+        }
+
         if (Auth::isAdmin() || Auth::isManager()) {
             $stats       = User::getAdminStats();
             $topAgents   = User::getTopAgents($period);

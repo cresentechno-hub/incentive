@@ -1,6 +1,6 @@
 <?php
 
-/** Quotations imported from the Job Order system. Everyone can browse (Agents: their teams only); "Update now" is Admin / Manager. */
+/** Quotations imported from the Job Order system. Everyone can browse (Agents: their teams only); "Update now" is Admin / Manager; the payment date is Finance / Admin. */
 class QuotationController
 {
     public function index(mixed $id = null): void
@@ -20,6 +20,9 @@ class QuotationController
 
         // "taken" counts everybody's deals; an Agent is then only shown their own, never whose the others are
         foreach ($list['rows'] as &$row) {
+            if (Auth::isFinance()) {
+                $row['deals'] = [];                          // Finance sees quotations, not who logged them or what they earn
+            }
             $row['taken'] = (bool) array_filter($row['deals'], static fn (array $d): bool => $d['status'] !== 'Rejected');
             if (Auth::isAgent()) {
                 $row['deals'] = array_values(array_filter($row['deals'], static fn (array $d): bool => (int) $d['agent_id'] === (int) Auth::id()));
@@ -35,10 +38,10 @@ class QuotationController
         render('quotations/index', compact('filters', 'list', 'status', 'ready', 'configured', 'companies', 'payments'));
     }
 
-    /** A Manager records when the client paid; the payment incentive is worked out from it. */
+    /** Finance (or Admin) records when the client paid; the payment incentive is worked out from it. */
     public function paymentDate(mixed $id = null): void
     {
-        Auth::require('Admin', 'Manager');
+        Auth::require('Admin', 'Finance');
         if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
             redirect('quotations');
         }
@@ -57,7 +60,8 @@ class QuotationController
             PaymentIncentive::saveDate($q, $date);
             Session::flash('success', $date === ''
                 ? "$no: payment date removed."
-                : sprintf('%s: paid after %d day(s). The incentive is listed once its deal is approved, and waits for your approval.', $no, PaymentIncentive::days($q['created_date'], $date)));
+                : sprintf('%s: paid after %d day(s). Saved.', $no, PaymentIncentive::days($q['created_date'], $date))
+                    . (Auth::isFinance() ? '' : ' The incentive is listed once its deal is approved, and waits for a Manager to approve it.'));
         }
         redirectBack('quotations');
     }

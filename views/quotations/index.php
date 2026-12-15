@@ -1,5 +1,7 @@
 <?php $pageTitle = 'Quotations'; ?>
 <?php
+$canDate = Auth::can('Admin', 'Finance');           // only they may enter a payment date
+$staff = !Auth::isFinance();                         // Finance sees no deals, agents or incentives
 $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_query(
     array_filter(['search' => $filters['search'], 'show' => $filters['show'], 'company' => $filters['company']], 'strlen') + ['page' => $p]
 );
@@ -53,8 +55,10 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
       <div class="col-auto">
         <select name="show" class="form-select form-select-sm">
           <option value="">All quotations</option>
+          <?php if ($staff): ?>
           <option value="open"   <?= $filters['show'] === 'open' ? 'selected' : '' ?>>No deal yet</option>
           <option value="logged" <?= $filters['show'] === 'logged' ? 'selected' : '' ?>>Has a deal</option>
+          <?php endif; ?>
           <?php if ($payments && Auth::can('Admin', 'Manager')): ?>
           <option value="approve" <?= $filters['show'] === 'approve' ? 'selected' : '' ?>>Payment incentive to approve</option>
           <?php endif; ?>
@@ -80,7 +84,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
             <th>Created</th>
             <th class="text-end">Value</th>
             <?php if ($payments): ?><th>Payment Date</th><?php endif; ?>
-            <th>Deal</th>
+            <?php if ($staff): ?><th>Deal</th><?php endif; ?>
           </tr>
         </thead>
         <tbody>
@@ -101,23 +105,24 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
           <td class="text-end text-nowrap"><?= money((float) $q['quotation_value']) ?></td>
           <?php if ($payments): ?>
           <td class="text-nowrap">
-            <?php if (Auth::can('Admin', 'Manager')): ?>
+            <?php if ($canDate): ?>
             <form method="POST" action="<?= url('quotations/paymentDate/' . $q['id']) ?>" class="d-flex gap-1">
               <?= Security::csrfField() ?>
               <input type="date" name="payment_date" class="form-control form-control-sm" style="width:9.5rem"
                      value="<?= e($q['payment_date'] ?? '') ?>" min="<?= e($q['created_date'] ?? '') ?>" aria-label="Payment date">
               <button class="btn btn-sm btn-outline-secondary py-0 px-2" title="Save payment date"><i class="bi bi-check-lg"></i></button>
             </form>
-            <?php elseif ($q['payment_date'] && $q['deals']): ?>
+            <?php elseif ($q['payment_date'] && (Auth::isManager() || $q['deals'])): ?>
             <?= e(date('d M Y', strtotime($q['payment_date']))) ?>
             <?php else: ?>
             <span class="text-muted">&mdash;</span>
             <?php endif; ?>
-            <?php if ($q['payment_date'] && $q['created_date'] && (Auth::can('Admin', 'Manager') || $q['deals'])): ?>
+            <?php if ($q['payment_date'] && $q['created_date'] && (Auth::can('Admin', 'Manager', 'Finance') || $q['deals'])): ?>
             <div class="small text-muted"><?= PaymentIncentive::days($q['created_date'], $q['payment_date']) ?> days after posting</div>
             <?php endif; ?>
           </td>
           <?php endif; ?>
+          <?php if ($staff): ?>
           <td>
             <?php foreach ($q['deals'] as $d): ?>
             <div class="text-nowrap">
@@ -154,11 +159,12 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
             <span class="badge bg-secondary">Already logged</span>
             <?php endif; ?>
           </td>
+          <?php endif; ?>
         </tr>
         <?php endforeach; ?>
         <?php if (!$list['rows']): ?>
         <tr>
-          <td colspan="<?= $payments ? 7 : 6 ?>" class="text-center text-muted py-4">
+          <td colspan="<?= 5 + ($payments ? 1 : 0) + ($staff ? 1 : 0) ?>" class="text-center text-muted py-4">
             <i class="bi bi-inbox fs-4 d-block mb-1"></i>No quotations found.
           </td>
         </tr>

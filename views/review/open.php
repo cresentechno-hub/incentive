@@ -55,12 +55,13 @@ $othersTotal = array_sum(array_column($others, 'amount'));
           <div class="col-md-6">
             <label class="form-label" for="payment_date">Payment Date</label>
             <input type="date" id="payment_date" name="payment_date" class="form-control"
-                   value="<?= e($q['payment_date'] ?? '') ?>" min="<?= e($q['created_date'] ?? '') ?>" <?= !$q || $locked ? 'disabled' : '' ?>>
+                   value="<?= e($q['payment_date'] ?? '') ?>" min="<?= e($q['created_date'] ?? '') ?>" <?= !$q || $locked || !Auth::isAdmin() ? 'disabled' : '' ?>>
             <div class="form-text">
               <?php if (!$q): ?>No imported quotation with this number.
               <?php elseif (!$q['created_date']): ?>The quotation has no posting date yet.
               <?php else: ?>Posted <?= e(date('d M Y', strtotime($q['created_date']))) ?><?= $payment['days'] !== null ? ', paid ' . (int) $payment['days'] . ' days later' : '' ?>.
               <?php endif; ?>
+              <?php if ($q && !Auth::isAdmin()): ?>Entered by Finance on the Quotations page.<?php endif; ?>
             </div>
           </div>
           <?php if ($canRate): ?>
