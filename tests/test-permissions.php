@@ -112,7 +112,7 @@ $mkRole = static fn (string $name, array $perms) => $add('roles', ['name' => $na
 
 echo "== The permission list ==\n";
 $keys = Role::keys();
-ok(count($keys) === 36 && count($keys) === count(array_unique($keys)), '36 permissions, none twice', (string) count($keys));
+ok(count($keys) === 37 && count($keys) === count(array_unique($keys)), '37 permissions, none twice', (string) count($keys));
 $unknown = [];
 foreach (Role::PAGES as $page => $perms) { foreach ($perms as $p) { if (!in_array($p, $keys, true)) { $unknown[] = "$page:$p"; } } }
 foreach ([...Role::MANAGER, ...Role::AGENT, ...array_keys(Role::IMPLIES), ...array_merge(...array_values(Role::IMPLIES))] as $p) { if (!in_array($p, $keys, true)) { $unknown[] = $p; } }
@@ -155,6 +155,7 @@ $perm = [
     'LedgerView' => ['ledger.all'],
     'QViewer'    => ['quotations.view'],
     'QAll'       => ['quotations.view', 'quotations.all_teams'],
+    'QDel'       => ['quotations.view', 'quotations.delete'],
     'RateSetter' => ['rules.payment_rates'],
     'RuleEditor' => ['rules.edit'],
     'RuleDel'    => ['rules.delete'],
@@ -317,24 +318,58 @@ ok($c === 200 && str_contains($b, 'Sally Seller') && !str_contains($b, 'agents/c
 [$c] = $post($people['AgentView'], 'agents/store', ['role_id' => $role('Admin'), 'name' => 'Sneaky', 'email' => 'sneaky@example.test', 'password' => 'Passw0rd!x']);
 ok($c === 403 && (int) $value("SELECT COUNT(*) FROM users WHERE name='Sneaky'") === 0, 'creating users stays Admin only');
 
+echo "\n== Deleting quotations ==\n";
+$qd1 = $mkQ('QD-1', 'CO-B');            // nothing uses it
+$qd2 = $mkQ('QD-2', 'CO-B');            // a Pending deal uses it
+$qd3 = $mkQ('QD-3', 'CO-A');            // private to Team A
+$qd4 = $mkQ('QD-4', 'CO-B');            // only a Rejected deal used it
+$mkDeal($bob, 'ZZ-QD-2', 'QD-2', 'Pending');
+$mkDeal($bob, 'ZZ-QD-4', 'QD-4', 'Rejected');
+$gone = static fn (int $id): bool => $value("SELECT removed_at FROM job_quotations WHERE id=$id") !== null;
+$link = static fn (string $b, int $id): bool => str_contains($b, 'quotations/delete/' . $id . '"');
+[, $b] = $get('QViewer', 'quotations');
+ok(!str_contains($b, 'quotations/delete/'), 'without "delete quotations" there is no delete button');
+[, $b] = $get('QAll', 'quotations');
+ok(!str_contains($b, 'quotations/delete/'), 'seeing other teams\' quotations does not give it either');
+[, $b] = $get('QDel', 'quotations');
+ok($link($b, $qd1) && $link($b, $qd4) && !$link($b, $qd2) && !str_contains($b, 'QD-3'), 'with it: a button on a free quotation, none where a deal uses it, nothing on a private one');
+[$c] = $post($people['QViewer'], "quotations/delete/$qd1", []);
+ok($c === 403 && !$gone($qd1), 'a role without the permission is refused');
+$get('QDel', "quotations/delete/$qd1");
+ok(!$gone($qd1), 'opening the address without posting changes nothing');
+$post($people['QDel'], "quotations/delete/$qd1", []);
+ok($gone($qd1) && $value("SELECT deleted_at FROM job_quotations WHERE id=$qd1") !== null && (int) $value("SELECT deleted_by FROM job_quotations WHERE id=$qd1") === $people['QDel'], 'delete hides the quotation and records who and when');
+ok((int) $value("SELECT COUNT(*) FROM audit_log WHERE action='QUOTATION_DELETED' AND record_id=$qd1") === 1, 'and writes the audit log');
+[, $b] = $get('QDel', 'quotations');
+ok(!str_contains($b, 'QD-1') && str_contains($b, 'QD-2'), 'it is gone from the list');
+$post($people['QDel'], "quotations/delete/$qd2", []);
+ok(!$gone($qd2), 'a quotation a deal uses cannot be deleted');
+$post($people['QDel'], "quotations/delete/$qd3", []);
+ok(!$gone($qd3), 'nor one private to another team that the person cannot see');
+$post($people['QDel'], "quotations/delete/$qd4", []);
+ok($gone($qd4), 'a quotation whose only deal was rejected can be');
+$post($people['QDel'], "quotations/delete/$qd1", []);
+ok((int) $value("SELECT COUNT(*) FROM audit_log WHERE action='QUOTATION_DELETED' AND record_id=$qd1") === 1, 'deleting twice does nothing more');
+[$c] = $post($lena, "quotations/delete/$qd3", []);
+ok($c === 403 && !$gone($qd3), 'a Lead who was not given the permission is refused, whatever else they may do');
 echo "\n== The Roles screens ==\n";
 $managerId = $role('Manager');
 [$c, $b] = $request($admin, 'roles/create');
-ok($c === 200 && $count('/name="perms\[\]"/', $b) === 36 && $count('/name="perms\[\]"[^>]*\bchecked\b/', $b) === 0, 'Add Role lists all 36 permissions, none ticked');
+ok($c === 200 && $count('/name="perms\[\]"/', $b) === 37 && $count('/name="perms\[\]"[^>]*\bchecked\b/', $b) === 0, 'Add Role lists all 37 permissions, none ticked');
 foreach (Role::MODULES as [$title]) { if (!str_contains($b, '<strong>' . $title . '</strong>')) { $c = 0; } }
 ok($c === 200, 'grouped under all 10 modules');
 [$c, $b] = $request($admin, "roles/view/$managerId");
-ok($c === 200 && $count('/name="perms\[\]"[^>]*\bchecked\b/', $b) === count(Role::MANAGER) && $count('/name="perms\[\]"[^>]*\bdisabled\b/', $b) === 36, 'a built-in role can be looked at: its ticks, all locked');
+ok($c === 200 && $count('/name="perms\[\]"[^>]*\bchecked\b/', $b) === count(Role::MANAGER) && $count('/name="perms\[\]"[^>]*\bdisabled\b/', $b) === 37, 'a built-in role can be looked at: its ticks, all locked');
 [$c, $b] = $request($admin, "roles/create?from=$managerId");
 ok($count('/name="perms\[\]"[^>]*\bchecked\b/', $b) === count(Role::MANAGER) && $count('/name="perms\[\]"[^>]*\bdisabled\b/', $b) === 0, 'Add Role can start from Manager: its ticks copied, all changeable');
 [$c, $b] = $request($admin, 'roles/create?from=' . $role('Admin'));
-ok($count('/name="perms\[\]"[^>]*\bchecked\b/', $b) === 36, 'or from Admin: everything ticked');
+ok($count('/name="perms\[\]"[^>]*\bchecked\b/', $b) === 37, 'or from Admin: everything ticked');
 [$c, $b] = $request($admin, "roles/edit/$managerId");
 ok(!str_contains($b, 'name="perms[]"'), 'a built-in role cannot be opened for editing');
 $request($admin, 'roles/store', ['name' => 'Clerk', 'perms' => ['deals.approve', 'rules.edit']]);
 ok((function () use ($value) { $a = json_decode((string) $value("SELECT permissions FROM roles WHERE name='Clerk'"), true)['allow'] ?? []; return $a === ['deals.view_all', 'deals.approve', 'rules.view', 'rules.payment_rates', 'rules.edit']; })(), 'Admin ticks "approve deals" and "edit rules": what they need is ticked too');
 [$c, $b] = $request($admin, 'roles');
-ok($c === 200 && str_contains($b, 'Clerk') && str_contains($b, '5 of 36 permissions') && str_contains($b, 'Deals 2/8') && str_contains($b, 'Incentive rules 3/5'), 'the list shows each role\'s permissions per module');
+ok($c === 200 && str_contains($b, 'Clerk') && str_contains($b, '5 of 37 permissions') && str_contains($b, 'Deals 2/8') && str_contains($b, 'Incentive rules 3/5'), 'the list shows each role\'s permissions per module');
 
 echo "\n== Migration 010 ==\n";
 $mkRole('Old1', []);

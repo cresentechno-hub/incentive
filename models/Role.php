@@ -36,6 +36,7 @@ class Role extends BaseModel
             'quotations.all_teams'    => ["See other teams' quotations", 'Also see quotations of companies that are private to other teams. Without it, only the person\'s own teams (and companies no team has claimed) show.'],
             'quotations.sync'         => ['Update now', 'Fetch the latest quotations from the Job Order system straight away.'],
             'quotations.payment_date' => ['Enter payment dates', 'Enter or clear the date a client paid. The payment-date incentive is worked out from it.'],
+            'quotations.delete'       => ['Delete quotations', 'Remove a quotation from the list for good (the daily import does not bring it back). Not possible while a deal still uses it.'],
         ]],
         'review' => ['Manager Review', [
             'review.view'     => ['Open Manager Review', 'The list of deals waiting for review, and each deal\'s review page.'],
@@ -111,6 +112,7 @@ class Role extends BaseModel
         'quotations.all_teams'    => ['quotations.view'],
         'quotations.sync'         => ['quotations.view'],
         'quotations.payment_date' => ['quotations.view'],
+        'quotations.delete'       => ['quotations.view'],
         'review.edit'             => ['review.view'],
         'review.approve'          => ['review.view'],
         'rules.payment_rates'     => ['rules.view'],
@@ -145,6 +147,7 @@ class Role extends BaseModel
         'quotations/index'              => ['quotations.view'],
         'quotations/paymentDate'        => ['quotations.payment_date'],
         'quotations/sync'               => ['quotations.sync'],
+        'quotations/delete'             => ['quotations.delete'],
         'review/index'                  => ['review.view'],
         'review/open'                   => ['review.view'],
         'review/save'                   => ['review.edit'],

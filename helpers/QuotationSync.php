@@ -58,6 +58,9 @@ class QuotationSync
             $known[mb_strtoupper((string) $r['quotation_no'])] = true;
         }
 
+        // A quotation deleted here (migration 011) stays removed; one that was only deleted over there comes back when restored there.
+        $back = JobQuotation::deleteAvailable() ? 'IF(deleted_at IS NULL, NULL, removed_at)' : 'NULL';
+
         Database::beginTransaction();
         try {
             foreach ($items as $key => $it) {
@@ -74,7 +77,7 @@ class QuotationSync
                         invoice_no = IF(?, invoice_no, VALUES(invoice_no)),
                         quotation_value = VALUES(quotation_value),
                         created_date = COALESCE(VALUES(created_date), created_date),
-                        stage_name = VALUES(stage_name), synced_at = VALUES(synced_at), removed_at = NULL',
+                        stage_name = VALUES(stage_name), synced_at = VALUES(synced_at), removed_at = ' . $back,
                     [
                         $company,
                         mb_substr($it['quotation_no'], 0, 50),

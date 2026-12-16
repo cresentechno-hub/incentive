@@ -110,6 +110,26 @@ $tom->exec("UPDATE job_orders SET is_deleted = 0 WHERE quotation_no = '" . MARK 
 QuotationSync::run($sources);
 ok($row('CST-Tom', MARK . '-1')['removed_at'] === null, 'restored there = back here');
 
+echo "\n== Deleting a quotation here ==\n";
+$mk($tom, MARK . '-3', MARK . ' Gamma Sdn Bhd', '300.00');
+QuotationSync::run($sources);
+$g = $row('CST-Tom', MARK . '-3');
+ok($g && $g['removed_at'] === null && $g['deleted_at'] === null, 'a new quotation is not deleted');
+ok(JobQuotation::deleteBlocker($g) === null, 'one without a deal may be deleted');
+ok(str_contains((string) JobQuotation::deleteBlocker($row('CST-Tom', MARK . '-1')), '#' . $d1), 'one with a live deal is refused and names the deal', (string) JobQuotation::deleteBlocker($row('CST-Tom', MARK . '-1')));
+ok(JobQuotation::deleteBlocker($row('CST-Tom', MARK . '-2')) === null, 'a Rejected deal does not count');
+JobQuotation::remove($g);
+$g = $row('CST-Tom', MARK . '-3');
+ok($g['removed_at'] !== null && $g['deleted_at'] !== null && !$find([], MARK . '-3'), 'delete hides it');
+$tom->exec("UPDATE job_orders SET customer_name = '" . MARK . " Gamma Renamed' WHERE quotation_no = '" . MARK . "-3'");
+$r = QuotationSync::run($sources);
+$g = $row('CST-Tom', MARK . '-3');
+ok($g['removed_at'] !== null && $g['deleted_at'] !== null && $r[0]['new'] === 0 && !$find([], MARK . '-3'), 'the next import does not bring it back, even when it changed over there');
+$tom->exec("UPDATE job_orders SET is_deleted = 1 WHERE quotation_no = '" . MARK . "-3'");
+QuotationSync::run($sources);
+$tom->exec("UPDATE job_orders SET is_deleted = 0 WHERE quotation_no = '" . MARK . "-3'");
+QuotationSync::run($sources);
+ok($row('CST-Tom', MARK . '-3')['removed_at'] !== null, 'nor when it is deleted and restored over there');
 echo "\n== Failures change nothing ==\n";
 $snapshot = Database::fetchAll('SELECT * FROM job_quotations ORDER BY id');
 $r = QuotationSync::run([

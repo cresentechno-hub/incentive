@@ -114,6 +114,8 @@ CREATE TABLE IF NOT EXISTS `job_quotations` (
     `payment_date`    DATE DEFAULT NULL COMMENT 'when the client paid, entered by a Manager',
     `payment_set_by`  INT UNSIGNED DEFAULT NULL,
     `payment_set_at`  DATETIME DEFAULT NULL,
+    `deleted_at`      DATETIME DEFAULT NULL COMMENT 'deleted here by a user: the import never brings it back',
+    `deleted_by`      INT UNSIGNED DEFAULT NULL,
     UNIQUE KEY `uq_company_quotation` (`company`, `quotation_no`),
     INDEX `idx_quotation_no` (`quotation_no`),
     INDEX `idx_created_date` (`created_date`)

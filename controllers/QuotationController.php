@@ -35,8 +35,9 @@ class QuotationController
         $companies = array_values(array_filter(QuotationAccess::knownCompanies(), [QuotationAccess::class, 'canSee']));
 
         $payments = PaymentIncentive::available();
+        $canDelete = $ready && JobQuotation::deleteAvailable() && Auth::allows('quotations.delete');
 
-        render('quotations/index', compact('filters', 'list', 'status', 'ready', 'configured', 'companies', 'payments'));
+        render('quotations/index', compact('filters', 'list', 'status', 'ready', 'configured', 'companies', 'payments', 'canDelete'));
     }
 
     /** Admin, or a role given the permission, records when the client paid; the payment incentive is worked out from it. */
@@ -64,6 +65,31 @@ class QuotationController
                 : sprintf('%s: paid after %d day(s). Saved.', $no, PaymentIncentive::days($q['created_date'], $date))
                     . (!Auth::allows('ledger.approve') ? '' : ' The incentive is listed once its deal is approved, and waits for a Manager to approve it.'));
         }
+        redirectBack('quotations');
+    }
+
+    /** Hides a quotation for good. Refused while a deal that still counts uses it; the daily import does not bring it back. */
+    public function delete(mixed $id = null): void
+    {
+        Auth::requirePermission('quotations.delete');
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+            redirect('quotations');
+        }
+        Security::requireCsrf();
+
+        $q = JobQuotation::deleteAvailable() ? JobQuotation::find((int) $id) : null;
+        // another team's private quotation is as good as not there for someone who may not see it
+        if (!$q || $q['removed_at'] !== null || !QuotationAccess::canSee($q['company'])) {
+            Session::flash('warning', JobQuotation::deleteAvailable() ? 'That quotation is not in the list.' : 'Deleting quotations needs database change 011 (see deploy/QUOTATION_SYNC.md).');
+            redirectBack('quotations');
+        }
+        if ($error = JobQuotation::deleteBlocker($q)) {
+            Session::flash('danger', $error);
+            redirectBack('quotations');
+        }
+
+        JobQuotation::remove($q);
+        Session::flash('success', $q['quotation_no'] . ' deleted. It will not come back with the daily update.');
         redirectBack('quotations');
     }
 

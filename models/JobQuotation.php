@@ -23,6 +23,43 @@ class JobQuotation extends BaseModel
         return $ok;
     }
 
+    /** False until migration 011 is imported: quotations cannot be deleted yet. */
+    public static function deleteAvailable(): bool
+    {
+        static $ok = null;
+        if ($ok === null) {
+            $ok = self::available() && Database::fetch("SHOW COLUMNS FROM job_quotations LIKE 'deleted_at'") !== null;
+        }
+        return $ok;
+    }
+
+    /** Why this quotation may not be deleted, or null. A deal that still counts keeps its quotation. */
+    public static function deleteBlocker(array $q): ?string
+    {
+        $deals = Database::fetchAll(
+            "SELECT id FROM deals WHERE product_service = ? AND status <> 'Rejected' ORDER BY id",
+            [$q['quotation_no']]
+        );
+        if ($deals) {
+            return $q['quotation_no'] . ' has a deal (' . implode(', ', array_map(static fn (array $d): string => '#' . $d['id'], $deals))
+                . '). Reject or delete the deal first, then delete the quotation.';
+        }
+        return null;
+    }
+
+    /** Hide the quotation for good. The daily import leaves it hidden. */
+    public static function remove(array $q): void
+    {
+        $now = (string) Database::fetch('SELECT NOW() AS t')['t'];      // database clock: PHP may be on UTC
+        Database::execute(
+            'UPDATE job_quotations SET removed_at = COALESCE(removed_at, ?), deleted_at = ?, deleted_by = ? WHERE id = ?',
+            [$now, $now, Auth::id(), $q['id']]
+        );
+        AuditLog::record('QUOTATION_DELETED', 'job_quotations', (int) $q['id'],
+            ['quotation_no' => $q['quotation_no'], 'company' => $q['company'], 'client' => $q['client_name'], 'value' => $q['quotation_value'], 'payment_date' => $q['payment_date'] ?? null],
+            []);
+    }
+
     /**
      * @param array<int, array<string, mixed>> $deals rows with id, client_name, product_service
      * @return array<int, array<string, mixed>> deal id => its quotation (deals without one are absent)

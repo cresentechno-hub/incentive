@@ -87,6 +87,7 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
             <th class="text-end">Value</th>
             <?php if ($payments): ?><th>Payment Date</th><?php endif; ?>
             <?php if ($staff): ?><th>Deal</th><?php endif; ?>
+            <?php if ($canDelete): ?><th class="text-end"></th><?php endif; ?>
           </tr>
         </thead>
         <tbody>
@@ -166,11 +167,24 @@ $pageUrl = static fn (int $p): string => url('quotations') . '?' . http_build_qu
             <?php endif; ?>
           </td>
           <?php endif; ?>
+          <?php if ($canDelete): ?>
+          <td class="text-end">
+            <?php if ($q['taken']): ?>
+            <span class="text-muted small text-nowrap" title="Reject or delete its deal first">has a deal</span>
+            <?php else: ?>
+            <form method="POST" action="<?= url('quotations/delete/' . $q['id']) ?>"
+                  onsubmit="return confirm('Delete quotation <?= e(addslashes($q['quotation_no'])) ?>? It will not come back with the daily update.');">
+              <?= Security::csrfField() ?>
+              <button class="btn btn-sm btn-outline-danger py-0 px-2" title="Delete this quotation"><i class="bi bi-trash"></i></button>
+            </form>
+            <?php endif; ?>
+          </td>
+          <?php endif; ?>
         </tr>
         <?php endforeach; ?>
         <?php if (!$list['rows']): ?>
         <tr>
-          <td colspan="<?= 5 + ($payments ? 1 : 0) + ($staff ? 1 : 0) ?>" class="text-center text-muted py-4">
+          <td colspan="<?= 5 + ($payments ? 1 : 0) + ($staff ? 1 : 0) + ($canDelete ? 1 : 0) ?>" class="text-center text-muted py-4">
             <i class="bi bi-inbox fs-4 d-block mb-1"></i>No quotations found.
           </td>
         </tr>

@@ -165,6 +165,7 @@
       <li>An invoice number appears the day after it is added in the Job Order system.</li>
       <li>The <strong>Quotations</strong> page lists what was imported. Choose <em>No deal yet</em> to see what is free, then click <em>Log deal</em>: the client name, quotation number and value are filled in. Agents see their teams' companies (and those open to all); a quotation someone else has logged shows only <em>Already logged</em>.</li>
       <li><strong>Admin / Manager:</strong> <em>Update now</em> copies the latest list without waiting.</li>
+      <li><strong>Admin, or a role ticked <em>Delete quotations</em>:</strong> the bin button at the end of a row removes a quotation from the list for good. The daily update does not bring it back. A quotation that a deal still uses (<em>has a deal</em>) cannot be deleted: reject or delete the deal first. Who deleted it and when is kept in the audit log.</li>
     </ul>
   </div>
 </div>
